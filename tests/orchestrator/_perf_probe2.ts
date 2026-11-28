@@ -1,0 +1,17 @@
+import { bundle } from "../../data/bundle";
+import { createFileProviders, resolveContext } from "../../src/engine/data";
+import { buildInitialState } from "../../src/engine/world/initialState";
+import { applyEffects } from "../../src/engine/world/effects";
+import { checkPath, matchPattern } from "../../src/engine/world/paths";
+import { advanceQuarter, recomputeDerived } from "../../src/engine/model/stateModel";
+const ctx = resolveContext({ companyId: "thansen", countryCode: "FI", industryId: "auto-retail" }, createFileProviders(bundle));
+const s = buildInitialState(ctx, 42);
+const ids = Object.keys(s.actors);
+const effs = Array.from({ length: 12 }, (_, i) => ({ path: `actors.${ids[i]}.kpis.priceIndex`, op: "mul" as const, value: 0.97, reason: "x" }));
+const T = (name: string, n: number, f: () => unknown) => { for (let i = 0; i < 50; i++) f(); const t = performance.now(); for (let i = 0; i < n; i++) f(); console.log(name, ((performance.now() - t) / n).toFixed(4), "ms"); };
+T("checkPath x12", 1000, () => effs.map((e) => checkPath(e.path, undefined, { companyId: "x" })));
+T("clampmatch x12", 1000, () => effs.map((e) => ctx.industry.clamps.filter((r) => matchPattern(r.path, e.path))));
+T("apply12", 1000, () => applyEffects(s, effs, ctx, { logConsistency: false }));
+T("apply0", 1000, () => applyEffects(s, [], ctx, { logConsistency: false }));
+T("advance", 1000, () => advanceQuarter(s, ctx));
+T("recompute", 1000, () => recomputeDerived(s, ctx));
