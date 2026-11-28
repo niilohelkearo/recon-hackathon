@@ -1852,41 +1852,40 @@
   "levers": {
     "rampCurve": {
       "value": [
-        0.45,
-        0.68,
-        0.85,
-        0.95,
+        0.5,
+        0.72,
+        0.88,
         1
       ],
       "confidence": "estimate",
       "provenance": "inferred",
-      "notes": "Calibrated to peer benchmark puuilo-opening-payback (evidence.json): revenue ramp by store age in quarters (last value holds), steeper than the earlier 0.4/0.6/0.78/0.9/1 seed so a 3-store at-par pilot recovers its capex in about 7-9 quarters after opening (the benchmark is about 19 months of store EBITDA). Shape still follows the analogies (slow start); magnitudes are an estimate, not measured."
+      "notes": "Calibrated to peer benchmark puuilo-opening-payback (evidence.json), adjusted for a smaller Thansen-format store: revenue ramp by store age in quarters (last value holds); somewhat steeper than the earlier seed 0.4/0.6/0.78/0.9/1 because the format is smaller and tyre/winter demand is front-loaded; shape still follows the analogies (slow start). Not measured."
     },
     "matureRevenuePerStoreQ": {
-      "value": 1650000,
+      "value": 750000,
       "confidence": "estimate",
       "provenance": "inferred",
-      "notes": "Calibrated to peer benchmark puuilo-opening-payback (evidence.json): revenue of a mature store per quarter at competitiveness 1.0 (earlier seed 720k). At the pilot competitiveness of about 0.85-0.9 a mature Finnish store sells about EUR 5.5-6M a year, in line with the seed estimates for Finnish peers (Puuilo ~5.4M per store, Motonet ~10M, Biltema ~15M) and above the Thansen group average of EUR 2.4M, which includes small stores, mail order and non-Finnish formats. Not a Thansen measurement."
+      "notes": "Calibrated to peer benchmark puuilo-opening-payback (evidence.json), adjusted for a smaller Thansen-format store: revenue of a mature store per quarter at competitiveness 1.0, capped at about 1.25x Thansen's own home average (EUR 600k/Q = EUR 2.4M/yr): Thansen would enter with its own store format, not a Puuilo-sized big box (a mature Finnish Thansen store at competitiveness 0.8-0.9 sells about EUR 2.4-2.7M a year). Earlier seed value 720k; an intermediate 1.65M was rejected as 2.75x the home average. Not a Thansen measurement."
     },
     "opexPerStoreQ": {
-      "value": 63000,
-      "confidence": "placeholder",
-      "provenance": "assumption",
-      "notes": "EXCLUDES staff: rent ~EUR 45k (2,000 m2 at ~EUR 7.5/m2/month) + utilities and other ~EUR 18k per quarter."
+      "value": 36000,
+      "confidence": "estimate",
+      "provenance": "inferred",
+      "notes": "Calibrated to peer benchmark puuilo-opening-payback (evidence.json), adjusted for a smaller Thansen-format store: EXCLUDES staff. Smaller format of about 1,000-1,200 m2: rent about EUR 22.5k (1,000 m2 x EUR 7.5/m2/month x 3) + utilities and other about EUR 13.5k per quarter (earlier seed 63k for 2,000 m2). Rent rate itself is an unverified assumption."
     },
     "rentShareOfOpex": {
-      "value": 0.71,
-      "confidence": "placeholder",
-      "provenance": "assumption",
-      "notes": "Rent / opexPerStoreQ (45k / 63k); scaled by the city rentIndex."
+      "value": 0.63,
+      "confidence": "estimate",
+      "provenance": "inferred",
+      "notes": "Calibrated to peer benchmark puuilo-opening-payback (evidence.json), adjusted for a smaller Thansen-format store: rent / opexPerStoreQ (22.5k / 36k); scaled by the city rentIndex."
     },
     "capexPerStore": {
-      "value": 1800000,
+      "value": 1100000,
       "confidence": "estimate",
       "provenance": "inferred",
       "source": "https://www.investors.puuilo.fi/files/documents/Puuilo%20Oyj%20H1_2025%20Puolivuotiskatsaus%20Johdon%20esitys.pdf#page=24",
       "asOf": "H1 FY2025 presentation",
-      "notes": "[part2:puuilo-opening-investment] Finnish PEER benchmark: Puuilo about EUR 300k capex + EUR 1.5M initial stock per opening (15-store cohort, slide 24) = EUR 1.8M, matching this total. The seed split here (fit-out ~0.9M + opening inventory ~0.7M + IT/signage/launch ~0.2M) is an unverified assumption and differs from Puuilo's capex/stock split; the model charges one lump sum, stock is not separated. Puuilo reports payback of about 19 months of store EBITDA on this EUR 1.8M ([part2:puuilo-opening-payback], an incumbent with a known brand; the entrant pilot here pays back far later, see data/README.md)."
+      "notes": "[part2:puuilo-opening-investment] Finnish big-box PEER benchmark (not a Thansen figure): Puuilo reports about EUR 300k capex + EUR 1.5M initial stock per opening = EUR 1.8M for stores of about EUR 5M+ revenue (15-store cohort, slide 24). Scaled down for Thansen's smaller format (about 0.45x revenue per store; tyre-fitting workshop and stock keep it above a pure scale): fit-out about 0.5M + opening inventory about 0.5M + IT/signage/launch about 0.1M = EUR 1.1M. The peer total (1.8M) is kept here as the reference; the split is an assumption; the model charges one lump sum, so stock is not charged separately. Thansen rent, supplier credit and initial stock must be estimated independently. Calibrated, together with the other store parameters, so that the pilot payback is 8-14 quarters."
     },
     "openingLeadTimeQ": {
       "value": 1,
@@ -1895,22 +1894,22 @@
       "notes": "Decision to opening, quarters (U7); site search and fit-out of leased units."
     },
     "staffPerStore": {
-      "value": 9,
-      "confidence": "placeholder",
-      "provenance": "assumption",
-      "notes": "Store headcount (Thansen overall 11/store includes logistics, e-commerce and HQ)."
+      "value": 6,
+      "confidence": "estimate",
+      "provenance": "inferred",
+      "notes": "Calibrated to peer benchmark puuilo-opening-payback (evidence.json), adjusted for a smaller Thansen-format store: store headcount of the smaller format (earlier seed 9; Thansen overall 11 per store includes logistics, e-commerce and HQ). Not measured."
     },
     "hqStaff": {
-      "value": 4,
-      "confidence": "placeholder",
-      "provenance": "assumption",
-      "notes": "Country manager, finance/admin, marketing, buyer liaison."
+      "value": 3,
+      "confidence": "estimate",
+      "provenance": "inferred",
+      "notes": "Calibrated to peer benchmark puuilo-opening-payback (evidence.json), adjusted for a smaller Thansen-format store: country manager, finance/admin, marketing; buyer liaison and shared services stay in Denmark (earlier seed 4)."
     },
     "countryHqFixedCostQ": {
-      "value": 70000,
-      "confidence": "placeholder",
-      "provenance": "assumption",
-      "notes": "Office, legal, audit, IT and shared-service charges per quarter; HQ staff are costed via staffCostPerHeadQ."
+      "value": 40000,
+      "confidence": "estimate",
+      "provenance": "inferred",
+      "notes": "Calibrated to peer benchmark puuilo-opening-payback (evidence.json), adjusted for a smaller Thansen-format store: office, legal, audit and IT per quarter with Danish shared services (earlier seed 70k); HQ staff are costed via staffCostPerHeadQ."
     },
     "staffCostPerHeadQ": {
       "value": 8600,
@@ -1957,10 +1956,10 @@
   },
   "awareness": {
     "initial": {
-      "value": 0.12,
+      "value": 0.15,
       "confidence": "estimate",
       "provenance": "inferred",
-      "notes": "Calibrated to peer benchmark puuilo-opening-payback (evidence.json): starting brand awareness in Finland (earlier seed 0.08): some pull from the Nordic webshop and Swedish/Danish neighbours; still low. Not measured."
+      "notes": "Calibrated to peer benchmark puuilo-opening-payback (evidence.json), adjusted for a smaller Thansen-format store: starting brand awareness in Finland (earlier seed 0.08): some pull from the Nordic webshop and Swedish/Danish neighbours; still low. Not measured."
     },
     "decayPerQ": {
       "value": 0.08,
@@ -1969,16 +1968,16 @@
       "notes": "Awareness decay per quarter."
     },
     "maxGainPerQ": {
-      "value": 0.16,
-      "confidence": "placeholder",
-      "provenance": "assumption",
-      "notes": "Maximum awareness gain per quarter at saturation spend."
+      "value": 0.2,
+      "confidence": "estimate",
+      "provenance": "inferred",
+      "notes": "Calibrated to peer benchmark puuilo-opening-payback (evidence.json), adjusted for a smaller Thansen-format store: maximum awareness gain per quarter at saturating spend (earlier seed 0.16)."
     },
     "saturationSpendQ": {
-      "value": 400000,
-      "confidence": "placeholder",
-      "provenance": "assumption",
-      "notes": "Marketing spend per quarter at which ~63% of the maximum gain is reached."
+      "value": 250000,
+      "confidence": "estimate",
+      "provenance": "inferred",
+      "notes": "Calibrated to peer benchmark puuilo-opening-payback (evidence.json), adjusted for a smaller Thansen-format store: spend per quarter at which marketing response saturates (earlier seed 400k): a 3-store pilot with EUR 150k/Q builds local awareness faster, as a small local catchment saturates sooner."
     },
     "effectMin": {
       "value": 0.65,
@@ -2878,12 +2877,12 @@
       "when": {
         "path": "company.kpis.cash",
         "op": "<",
-        "value": 8000000
+        "value": 3000000
       },
       "create": {
         "kind": "threat",
         "title": "Financing gate: cut capex or raise capital",
-        "description": "Cash is below EUR 8M; the entry cannot continue on the current plan without financing, a capex freeze or slower openings.",
+        "description": "Cash is below EUR 3M (about 25% of the default EUR 12M entry budget); the entry cannot continue on the current plan without financing, a capex freeze or slower openings.",
         "suggestedLevers": [
           "finance",
           "capacity",

@@ -1670,12 +1670,12 @@
       "when": {
         "path": "company.kpis.cash",
         "op": "<",
-        "value": 5000000
+        "value": 1250000
       },
       "create": {
         "kind": "threat",
         "title": "Financing gate: cut capex or raise capital",
-        "description": "Cash is below EUR 5M.",
+        "description": "Cash is below EUR 1.25M (about 25% of the default EUR 5M entry budget).",
         "suggestedLevers": [
           "finance",
           "capacity",

@@ -168,12 +168,12 @@
       "notes": "Employees / stores = 1,900 / 172 = 11 (includes logistics, e-commerce and HQ)."
     },
     "capexPerStore": {
-      "value": 1800000,
+      "value": 1100000,
       "confidence": "estimate",
       "provenance": "inferred",
       "source": "https://www.investors.puuilo.fi/files/documents/Puuilo%20Oyj%20H1_2025%20Puolivuotiskatsaus%20Johdon%20esitys.pdf#page=24",
       "asOf": "H1 FY2025 presentation",
-      "notes": "[part2:puuilo-opening-investment] Finnish PEER benchmark, not a Thansen figure: Puuilo reports about EUR 300k capex + EUR 1.5M initial stock per opening (15-store cohort, slide 24) = EUR 1.8M, which matches this total. The pack's own split (fit-out ~0.9M + opening inventory ~0.7M + IT/signage/launch ~0.2M) is an unverified assumption and differs from Puuilo's capex/stock split; the model has a single capexPerStore, so stock is not charged separately yet. Thansen rent, supplier credit and initial stock must be estimated independently."
+      "notes": "[part2:puuilo-opening-investment] Smaller-format Thansen store: fit-out about 0.5M + opening inventory about 0.5M + IT/signage/launch about 0.1M. Scaled from the Finnish big-box PEER benchmark of EUR 300k capex + EUR 1.5M stock = EUR 1.8M per Puuilo opening (not a Thansen figure); see industry levers.capexPerStore. Thansen rent, supplier credit and initial stock must be estimated independently."
     },
     "opexPerStoreAnnual": {
       "value": 260000,
@@ -412,10 +412,10 @@
       "notes": "Calibrated so the real state model gives a homeMarketStrain peak of about 0.6-0.85 for a 3-store pilot, 0.9-1.0 for a 6-store regional cluster and clearly above 1 for a national roll-out, with the Sweden roll-out priority active (earlier placeholder 9 gave 1.24 for a pilot). Management bandwidth in load units; internal priorities use 4.3 of 10 (strain from management alone 0.43 at start). Not measured."
     },
     "capexCapacityQ": {
-      "value": 13000000,
+      "value": 10000000,
       "confidence": "estimate",
       "provenance": "inferred",
-      "notes": "Calibrated with management.bandwidth (see there; earlier placeholder 6M made a 3-store pilot spike to 1.24). Total quarterly capex the group absorbs without strain, INCLUDING the home programmes (Sweden roll-out, e-commerce, refits claim about EUR 5.25M a quarter), so about EUR 7.75M a quarter is free for a Finnish entry. Not measured."
+      "notes": "Calibrated with management.bandwidth (see there; earlier placeholder 6M made a 3-store pilot spike to 1.24). Total quarterly capex the group absorbs without strain, INCLUDING the home programmes (Sweden roll-out, e-commerce, refits claim about EUR 5.25M a quarter), so about EUR 4.75M a quarter is free for a Finnish entry. Not measured."
     }
   },
   "logistics": {
@@ -474,7 +474,7 @@
       "value": 12000000,
       "confidence": "placeholder",
       "provenance": "assumption",
-      "notes": "Default year-1 capex envelope: ~6 stores."
+      "notes": "Default year-1 capex envelope: about 10 Thansen-format stores at EUR 1.1M. The cash-gate threshold (EUR 3M, auto-retail pack) is about 25% of this envelope."
     }
   },
   "stakeholders": [
