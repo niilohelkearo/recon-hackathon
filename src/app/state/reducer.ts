@@ -101,7 +101,8 @@ export function reducer(state: AppState, action: Action): AppState {
 
     case "entry/committed":
       if (!state.game) return state;
-      return { screen: "war-room", game: { ...state.game, pendingMove: action.move } };
+      // The entry move always starts from World State 0, also when it is committed again after rounds were played.
+      return { screen: "war-room", game: { ...state.game, pendingMove: action.move, tree: { ...state.game.tree, currentId: state.game.tree.rootId } } };
 
     case "tree/set":
       if (!state.game) return state;
@@ -114,6 +115,31 @@ export function reducer(state: AppState, action: Action): AppState {
     case "move/pending":
       if (!state.game) return state;
       return { ...state, game: { ...state.game, pendingMove: action.move } };
+
+    case "round/set":
+      if (!state.game) return state;
+      return { ...state, round: action.round };
+
+    case "round/more": {
+      if (!state.round) return state;
+      const known = new Set(state.round.worlds.map((w) => w.id));
+      const added = action.worlds.filter((w) => !known.has(w.id));
+      const resamples = state.round.resamples + 1;
+      const sampleOf = { ...state.round.sampleOf };
+      for (const w of added) sampleOf[w.id] = resamples;
+      return { ...state, round: { ...state.round, worlds: [...state.round.worlds, ...added], resamples, sampleOf } };
+    }
+
+    case "round/chosen":
+      if (!state.game) return state;
+      return { ...state, round: null, game: { ...state.game, tree: action.tree, pendingMove: null } };
+
+    case "tree/jump":
+      if (!state.game || !state.game.tree.nodes[action.nodeId]) return state;
+      return { ...state, round: null, game: { ...state.game, pendingMove: null, tree: { ...state.game.tree, currentId: action.nodeId } } };
+
+    case "loop/step":
+      return state.loopStep === action.step ? state : { ...state, loopStep: action.step };
 
     default:
       return state;

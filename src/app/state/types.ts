@@ -4,10 +4,13 @@ import type {
   Briefing,
   EntryDecision,
   EntryOptions,
+  FutureWorld,
   GameContext,
   GameContextRef,
   GameTree,
   Move,
+  Phase,
+  RoundResult,
 } from "../../engine/types";
 import type { NewGameResult, ParseMoveResult } from "../api/types";
 
@@ -50,9 +53,32 @@ export interface GameSession {
   pendingMove: Move | null;
 }
 
+/**
+ * A round in progress in the war room: the committed move has been run and its future
+ * worlds are on the table. Memory only (not persisted): after a reload the pending move
+ * is simply run again, which gives the same result.
+ */
+export interface RoundSession {
+  /** The decision point (tree node) the round was run from. */
+  nodeId: string;
+  move: Move;
+  /** The first run: agent trace, mechanisms, trajectory statistics, reaction tree. */
+  result: RoundResult;
+  /** Every world on the table: the first selection plus any from "Generate more futures". */
+  worlds: FutureWorld[];
+  /** How many times more futures were generated. */
+  resamples: number;
+  /** World id → the resample it came from (0 = first selection). */
+  sampleOf: Record<string, number>;
+}
+
 export interface AppState {
   screen: Screen;
   game: GameSession | null;
+  /** War room only; memory only. */
+  round?: RoundSession | null;
+  /** The Atenos step the war room is showing; the shell's step rail follows it. Memory only. */
+  loopStep?: Phase | null;
 }
 
 export type Action =
@@ -71,6 +97,15 @@ export type Action =
   | { type: "tree/set"; tree: GameTree }
   /** Jump to any node (back-navigation and branching). */
   | { type: "tree/goto"; nodeId: string }
-  | { type: "move/pending"; move: Move | null };
+  | { type: "move/pending"; move: Move | null }
+  /** War room: the committed move has run; its worlds are on the table (null = abandon the round). */
+  | { type: "round/set"; round: RoundSession | null }
+  /** War room: "Generate more futures" added worlds to the round. */
+  | { type: "round/more"; worlds: FutureWorld[] }
+  /** War room: a world was chosen. The tree has the new node; the round and the pending move are done. */
+  | { type: "round/chosen"; tree: GameTree }
+  /** War room: jump to a node and abandon any round in progress (back-navigation and branching). */
+  | { type: "tree/jump"; nodeId: string }
+  | { type: "loop/step"; step: Phase | null };
 
 export const emptyEntryDraft = (): EntryDraft => ({ selections: {}, custom: {}, parsed: {}, cities: [], defaults: null });

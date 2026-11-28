@@ -136,7 +136,8 @@ export function createFakeApi(latencyMs = 220): ReconApi {
     moreFutures: (req) =>
       wrap(() => {
         const n = typeof req.resampleSeed === "number" ? req.resampleSeed : 1;
-        return fakeRunRound(req.node, req.move, resolve(req.context), Math.max(1, n % 5));
+        // Each resample index gives further combinations of the same reaction options.
+        return fakeRunRound(req.node, req.move, resolve(req.context), Math.max(1, Math.round(n)));
       }, latencyMs * 2),
 
     chooseWorld: (req) => wrap(() => fakeChooseWorld(req.tree, req.nodeId, req.move, req.worlds, req.worldId, resolve(req.context))),

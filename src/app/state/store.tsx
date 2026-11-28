@@ -32,7 +32,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const lastSaved = useRef<AppState | null>(null);
 
   useEffect(() => {
-    if (lastSaved.current === state) return;
+    // Only the game and the screen are persisted; war-room UI state (round, loop step) changes often and is not.
+    if (lastSaved.current && lastSaved.current.game === state.game && lastSaved.current.screen === state.screen) return;
     lastSaved.current = state;
     setPersisted(saveState(state));
   }, [state]);

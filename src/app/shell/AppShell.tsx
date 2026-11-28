@@ -37,14 +37,18 @@ const STEPS: Step[] = [
 
 const LOOP_PHASES: StepId[] = ["CHOOSE_MOVE", "ACTORS_REACT", "UPDATE_WORLD", "COMPANY_RESPONDS", "NEXT_ROUND"];
 
-/** Which step is "now" for a screen. The war room reads the phase from the current world state. */
-export function activeStep(screen: Screen, game: GameSession | null): StepId {
+/**
+ * Which step is "now" for a screen. The war room reports its own step (`loopStep`);
+ * until it has, the step follows from where the game stands.
+ */
+export function activeStep(screen: Screen, game: GameSession | null, loopStep?: Phase | null): StepId {
   if (screen === "start" || !game) return "SETUP";
   if (screen === "briefing") return "BRIEFING";
   if (screen === "entry") return "ENTRY_SETUP";
   if (screen === "compare") return "COMPARE";
-  const phase = currentNode(game).state.meta.phase;
-  return LOOP_PHASES.includes(phase) ? phase : "ACTORS_REACT";
+  if (loopStep && LOOP_PHASES.includes(loopStep)) return loopStep;
+  if (game.pendingMove) return "ACTORS_REACT";
+  return currentNode(game).round === 0 ? "CHOOSE_MOVE" : "COMPANY_RESPONDS";
 }
 
 function canVisit(step: Step, game: GameSession | null): boolean {
@@ -106,8 +110,8 @@ function Header({ game }: { game: GameSession | null }) {
 }
 
 function PhaseRail({ screen, game }: { screen: Screen; game: GameSession | null }) {
-  const { dispatch } = useStore();
-  const active = activeStep(screen, game);
+  const { dispatch, state } = useStore();
+  const active = activeStep(screen, game, state.loopStep);
   const activeIndex = STEPS.findIndex((s) => s.id === active);
   const node = game ? currentNode(game) : null;
 
