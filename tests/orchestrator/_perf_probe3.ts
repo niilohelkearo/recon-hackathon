@@ -1,0 +1,16 @@
+import { bundle } from "../../data/bundle";
+import { createFileProviders, resolveContext } from "../../src/engine/data";
+import { buildInitialState } from "../../src/engine/world/initialState";
+import { applyEffects } from "../../src/engine/world/effects";
+import { applyMove } from "../../src/engine/model/levers";
+import { advanceQuarter, recomputeDerived } from "../../src/engine/model/stateModel";
+const ctx = resolveContext({ companyId: "thansen", countryCode: "FI", industryId: "auto-retail" }, createFileProviders(bundle));
+let s = recomputeDerived(buildInitialState(ctx, 42), ctx);
+console.log("r0", s.company.kpis, s.company.strategy, s.company.footprint, s.company.pipeline);
+const city = ctx.country.cities[0].id;
+const r = applyMove(s, { id: "m1", title: "enter", posture: "attack", actions: [{ lever: "location", action: "enter_city", params: { n: 3, city }, timing: "now" }, { lever: "marketing", action: "set_spend", params: { marketingQ: 300000 }, timing: "now" }], rationale: "x", source: "player_custom" }, ctx, { applyEffects });
+console.log(r.warnings);
+console.log("post", r.state.company.kpis);
+let a = advanceQuarter(r.state, ctx); console.log("r1", a.company.kpis);
+a = advanceQuarter(a, ctx); console.log("r2", a.company.kpis);
+console.log(Object.keys(s.actors));
