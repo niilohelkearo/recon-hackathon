@@ -20,3 +20,18 @@
 - **M1.1 review / New optional fields:** `company.operating.staffingGapPct` (0..1 unfilled share of planned positions, People agent) and `company.flags: string[]` (finance / stage-gate flags, CFO agent). Omitted = 0 / [].
 - **M1.1 review / Clamps:** `ClampRule.maxAbsDeltaPerRound` / `maxRelDeltaPerRound` apply per single effect (names kept for compatibility).
 - **M1.1 review / Validation:** `GameContextRefSchema` has a refine, so request schemas nest it as `context`. `formatZodError` unpacks `invalid_union` to the closest branch (fewest missing keys, then fewest issues, then deepest path) and merges pure primitive mismatches (`expected number | string`). `seasonCalendar` rejects duplicate quarters. `rng.chance(NaN)` throws `RangeError`.
+
+
+## PROMPT_UPDATE_2 continuation (2026-11-28 evening)
+- Candidate futures: a seeded construction (60 draws, deduplicated by the two most salient reactions) yields 5–8 distinct candidates; no beam search, no calibrator, no path probabilities in UI or CLI. `simShare` stays in the schema only for compatibility; narratives quoting percentages are stripped.
+- AI Analyst (mock) is deterministic: themes from reaction types / effect paths / 4-quarter horizon KPIs; coverage per theme from the Leadership Belief State (explicit, discussed_unresolved, assumed_fine, not_addressed); selection = reference world (most plausible) + greedy by ordinal information value with marginal diversity; implausible candidates never picked for novelty.
+- Assumptions carry `stance` (benign/expected) so that only "this will not hurt us" assumptions can be challenged.
+- Org knowledge lives in `data/org/` (outside the engine) and is labelled synthetic; the engine stays company-agnostic.
+- Session learning (feedback) is stored client-side per profile in localStorage `recon.learning.v1`, separate from world states, so it survives branch navigation.
+
+
+## PROMPT_UPDATE_3 (2026-11-29 night)
+- Kept all engine and API functionality; the change is UI/information hierarchy. Old screens stay reachable (advanced setup, full briefing, step-by-step entry builder, compare & summary).
+- Unentered futures are not materialised as tree nodes; they come from a per-browser cache (`recon.rounds.v1`) and become nodes via `/api/round/choose` when entered.
+- World titles: deterministic naming rule from the main theme (e.g. "Price war", "<priority> slows down"); duplicates qualified by the second theme.
+- §13 diversity: a repeated main lesson costs 4 points in the greedy pick; order shown = team's knowledge gap, then impact.
