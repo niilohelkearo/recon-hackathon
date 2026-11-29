@@ -179,3 +179,72 @@ describe("engine stays company-agnostic", () => {
     }
   });
 });
+
+describe("R7 wild cards (wider threats)", () => {
+  it("wild cards are labelled assumptions with a rare rate", () => {
+    const wc = sc.events.filter((e) => e.wildcard);
+    expect(wc.length).toBeGreaterThanOrEqual(10);
+    for (const e of wc) {
+      expect(e.basis).toBe("assumption");
+      expect(e.rate).toBeGreaterThanOrEqual(0.01);
+      expect(e.rate).toBeLessThanOrEqual(0.04);
+      expect(e.effects.length).toBeGreaterThan(0);
+    }
+  });
+  it("a forced wild card changes the settled state", () => {
+    const { node } = walk(["fi_branch"]);
+    const base = step(sc, node.state, null, "w", "p", { runs: RUNS });
+    const hit = step(sc, node.state, null, "w", "p", { runs: RUNS, force: "event:wc_sweden_crisis" });
+    expect(hit.state.v.swedenProgress).toBeLessThan(base.state.v.swedenProgress - 8);
+    expect(hit.state.log.some((l) => l.refId === "wc_sweden_crisis")).toBe(true);
+  });
+  it("rare occurrences are kept and marked minor; the Analyst shows at most one wild card", () => {
+    const { node } = walk(["fi_branch", "pilot_stores", null, "webshop"], "wc");
+    const occ = node.result!.occurrences;
+    expect(occ.some((o) => o.minor)).toBe(true);
+    for (const n of Object.values(walk(["fi_branch", "webshop", "price_below", null], "wc2").tree.nodes))
+      expect((n.result?.findings ?? []).filter((f) => f.wildcard).length).toBeLessThanOrEqual(1);
+  });
+});
+
+describe("R8 decision packages", () => {
+  it("a package of three feasible decisions plays in one quarter as one node, in order", () => {
+    let tree = newTree(sc, "pk");
+    // hire_cm needs the entity that fi_branch creates in the same quarter (immediate effect counts)
+    const r = decide(sc, tree, tree.rootId, ["fi_branch", "hire_cm", "decision_rights"], { runs: RUNS });
+    tree = r.tree;
+    const n = tree.nodes[r.id];
+    expect(n.state.quarter).toBe(1);
+    expect(n.decisionIds).toEqual(["fi_branch", "hire_cm", "decision_rights"]);
+    expect(n.state.decided).toEqual(expect.arrayContaining(["fi_branch", "hire_cm", "decision_rights"]));
+    expect(tree.nodes[tree.rootId].children).toEqual([r.id]);
+  });
+  it("delayed effects do not count inside a package", () => {
+    const t = newTree(sc, "pk2");
+    const r = decide(sc, t, t.rootId, ["fi_subsidiary", "hire_cm"], { runs: RUNS });
+    expect(r.tree.nodes[r.id].decisionIds).toEqual(["fi_subsidiary"]);
+    expect(r.tree.nodes[r.id].notes.join(" ")).toMatch(/skipped/);
+  });
+  it("an infeasible decision inside a package is reported and skipped", () => {
+    const t = newTree(sc, "pk3");
+    const r = decide(sc, t, t.rootId, ["fi_branch", "finnish_cx"], { runs: RUNS });
+    expect(r.tree.nodes[r.id].decisionIds).toEqual(["fi_branch"]);
+    expect(r.tree.nodes[r.id].notes.join(" ")).toMatch(/Finnish-speaking staff/);
+  });
+  it("an overloaded package lowers execution capacity in the settled state", () => {
+    bindScenario(sc);
+    const s = initialState(sc);
+    s.v.executionCapacity = 30; // capacity 1.5 load units
+    const pkg = ["fi_branch", "hire_cm", "decision_rights"];
+    const over = step(sc, s, pkg, "o", "p", { runs: RUNS });
+    const free = step({ ...sc, capacity: undefined }, s, pkg, "o", "p", { runs: RUNS });
+    expect(over.state.v.executionCapacity).toBeLessThan(free.state.v.executionCapacity - 5);
+  });
+  it("replay keeps packages working when an earlier decision changes", () => {
+    const a = walk(["fi_branch"], "pk4");
+    const b = decide(sc, a.tree, a.id, ["hire_cm", "decision_rights"], { runs: RUNS });
+    const c = changeDecision(sc, b.tree, a.id, "fi_subsidiary", b.id, true);
+    // subsidiary lands a quarter later, so the package is skipped on the new path
+    expect(c.tree.nodes[c.id].state.decided).toContain("fi_subsidiary");
+  });
+});

@@ -2,7 +2,7 @@
 // meeting records already cover. Relevance = impact × likelihood × (1 − coverage).
 import { chooseReaction } from "./actors";
 import { applyEffects, checkAll, clone, targetGap } from "./state";
-import { blockers, feasibility, unlockers } from "./step";
+import { blockers, feasibility, packagePlan, unlockers } from "./step";
 import type { Cond, Coverage, DecisionDef, Finding, OptionView, Scenario, StepResult, WorldState } from "./types";
 
 const DEPTH: Record<Coverage, number> = { thorough: 0.8, mentioned: 0.45, assumed_fine: 0.1 };
@@ -87,6 +87,7 @@ export function analyse(sc: Scenario, state: WorldState, result: Omit<StepResult
       topics: o.topics,
       signal: o.signal,
       addressedBy: [],
+      wildcard: o.wildcard,
     });
   }
   // Decisions that are blocked by legal or organisational prerequisites, grouped by blocker.
@@ -127,9 +128,18 @@ export function analyse(sc: Scenario, state: WorldState, result: Omit<StepResult
   const findings: Finding[] = [];
   for (const c of strong) {
     if (findings.length >= MAX_INSIGHTS) break;
+    // At most one wild card among the insights: rare events must not crowd out the likely ones.
+    if (c.wildcard && findings.some((f) => f.wildcard)) continue;
     const dup = findings.some((f) => f.topics[0] && f.topics[0] === c.topics[0]);
     if (dup && strong.length - strong.indexOf(c) > MAX_INSIGHTS - findings.length) continue;
     findings.push(c);
+  }
+
+  // Two decisions that address the same finding and fit in one quarter: suggest them as a package.
+  for (const f of findings) {
+    if (f.type === "blocked" || f.addressedBy.length < 2) continue;
+    const plan = packagePlan(sc, state, f.addressedBy.slice(0, 2));
+    if (plan.ok.length === 2 && plan.excess === 0) f.package = plan.ok;
   }
 
   const options: OptionView[] = sc.decisions.map((d) => {
@@ -161,9 +171,10 @@ export function analyse(sc: Scenario, state: WorldState, result: Omit<StepResult
     }
   }
 
-  const dec = sc.decisions.find((d) => d.id === result.decisionId);
+  const ids = result.decisionIds ?? (sc.decisions.some((d) => d.id === result.decisionId) ? [result.decisionId] : []);
+  const decTitle = ids.map((id) => sc.decisions.find((d) => d.id === id)?.title ?? id).join(" + ");
   const settled = result.occurrences.filter((o) => o.inSettled && o.kind !== "tension").slice(0, 2).map((o) => o.title);
-  const headline = `${dec ? dec.title : "No new decision"}${settled.length ? ` → ${settled.join("; ")}` : " → no major reactions this quarter"}`;
+  const headline = `${decTitle || "No new decision"}${settled.length ? ` → ${settled.join("; ")}` : " → no major reactions this quarter"}`;
   return { findings, options, headline };
 }
 

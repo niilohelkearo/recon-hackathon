@@ -175,7 +175,8 @@ export function ComparePanel({ sc, tree, a, b, onClose }: { sc: Scenario; tree: 
   const c = compare(sc, tree, a, b);
   const label = (id: string) => {
     const n = tree.nodes[id];
-    return `${quarterLabel(sc, n.state.quarter)} · ${n.decisionId ? sc.decisions.find((x) => x.id === n.decisionId)?.title : n.kind === "root" ? "Start" : "Continue"}`;
+    const ids = n.decisionIds ?? (n.decisionId ? [n.decisionId] : []);
+    return `${quarterLabel(sc, n.state.quarter)} · ${ids.length ? ids.map((id) => sc.decisions.find((x) => x.id === id)?.title).join(" + ") : n.kind === "root" ? "Start" : "Continue"}`;
   };
   const groups = ["numbers", "capabilities", "organisation", "market"];
   return (

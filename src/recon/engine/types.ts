@@ -110,6 +110,8 @@ export interface DecisionDef {
   assumptions?: { text: string; basis: Basis }[];
   /** Can be taken only once per path (default true). */
   once?: boolean;
+  /** Execution load when taken in a package (default 1; large physical moves 2+). */
+  load?: number;
 }
 
 export interface EventDef {
@@ -123,6 +125,22 @@ export interface EventDef {
   effects: Effect[];
   topics: string[];
   signal?: string;
+  /** Rare, high-impact event (a "wild card"): shown separately, always an assumption. */
+  wildcard?: boolean;
+  /** One line: why it could happen. */
+  why?: string;
+}
+
+/** How much change the organisation can absorb in one quarter, and what overload costs. */
+export interface CapacityDef {
+  /** Load units the organisation can take on this quarter (from the state before the package). */
+  of: (s: WorldState) => number;
+  /** Applied once per unit of excess load (deterministic). */
+  overload: Effect[];
+  /** Event that may happen when overloaded (a normal event with rate 0, so it never fires on its own). */
+  eventId?: string;
+  /** Chance of that event per unit of excess load (capped at 0.9). */
+  chancePerUnit?: number;
 }
 
 export type Coverage = "thorough" | "mentioned" | "assumed_fine";
@@ -168,6 +186,8 @@ export interface Scenario {
   /** Tension cost per severity point per quarter. */
   tensionCost: Effect[];
   notice: string;
+  /** Optional: execution capacity for decision packages. */
+  capacity?: CapacityDef;
 }
 
 export interface Pending {
@@ -236,6 +256,9 @@ export interface Occurrence {
   signal?: string;
   topics: string[];
   why: string;
+  /** Below MIN_SHARE of runs ("possible" rather than "likely"). */
+  minor?: boolean;
+  wildcard?: boolean;
 }
 
 export interface Finding {
@@ -251,6 +274,9 @@ export interface Finding {
   topics: string[];
   signal?: string;
   addressedBy: string[];
+  /** Two decisions that address this together and can be taken in the same quarter. */
+  package?: string[];
+  wildcard?: boolean;
 }
 
 export interface OptionView {
@@ -266,6 +292,10 @@ export interface OptionView {
 
 export interface StepResult {
   decisionId: string;
+  /** The decisions taken this quarter, in order (empty = continue). */
+  decisionIds?: string[];
+  /** Package decisions that were not possible in order and were skipped. */
+  skipped?: { id: string; why: string }[];
   runs: number;
   settledRun: number;
   occurrences: Occurrence[];
@@ -279,6 +309,8 @@ export interface TreeNode {
   id: string;
   parentId: string | null;
   decisionId: string | null;
+  /** All decisions of this quarter (a package); decisionId is the first. */
+  decisionIds?: string[];
   kind: "root" | "decision" | "continue" | "stress";
   label: string;
   state: WorldState;

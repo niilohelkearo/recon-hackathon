@@ -51,7 +51,7 @@ const NO_GATE = { lacks: "stage_gate", why: "The board's stage gate is on: no ne
 const decisions: DecisionDef[] = [
   // ---- physical
   {
-    id: "pilot_stores", title: "Open 2 pilot stores in the capital area", category: "physical", topics: ["footprint"],
+    id: "pilot_stores", load: 2, title: "Open 2 pilot stores in the capital area", category: "physical", topics: ["footprint"],
     summary: "Lease, fit out and staff two stores; they open next quarter.",
     requires: [ENTITY, NO_GATE],
     effects: [
@@ -66,7 +66,7 @@ const decisions: DecisionDef[] = [
     assumptions: [{ text: "About 1 M€ per store for fit-out and inventory (Puuilo reports 0.3 M€ capex + 1.5 M€ inventory for its larger stores)", basis: "empirical" }],
   },
   {
-    id: "cluster_stores", title: "Open a 6-store cluster (capital area + Tampere)", category: "physical", topics: ["footprint", "resource_strain"],
+    id: "cluster_stores", load: 3, title: "Open a 6-store cluster (capital area + Tampere)", category: "physical", topics: ["footprint", "resource_strain"],
     summary: "Six stores at once for faster awareness and scale; they open in two quarters.",
     requires: [ENTITY, NO_GATE, { path: "executionCapacity", gte: 50, why: "Execution capacity is too low for six openings at once (needs 50)" }],
     effects: [
@@ -187,7 +187,7 @@ const decisions: DecisionDef[] = [
     effects: [{ path: "flag:entity_branch", value: true, note: "Branch registered" }, { path: "legalReadiness", value: 25 }, { path: "oneOffQ", value: 0.02 }],
   },
   {
-    id: "fi_subsidiary", title: "Found a Finnish subsidiary (Oy) with a local board", category: "legal", topics: ["legal_entity", "decision_rights"],
+    id: "fi_subsidiary", load: 2, title: "Found a Finnish subsidiary (Oy) with a local board", category: "legal", topics: ["legal_entity", "decision_rights"],
     summary: "Separate liability and local governance; takes a quarter.",
     effects: [
       { path: "flag:entity_subsidiary", value: true, delay: 1, note: "Subsidiary registered" },
@@ -214,7 +214,7 @@ const decisions: DecisionDef[] = [
   },
   // ---- commercial
   {
-    id: "own_tyre_service", title: "Build an own tyre-fitting and storage service", category: "commercial", topics: ["partner_contracts", "footprint"],
+    id: "own_tyre_service", load: 2, title: "Build an own tyre-fitting and storage service", category: "commercial", topics: ["partner_contracts", "footprint"],
     summary: "Own service bays at the stores.",
     requires: [{ path: "stores", gte: 2, why: "Needs at least 2 open stores" }],
     excludes: ["exclusive_tyre"],
@@ -352,6 +352,21 @@ const events: EventDef[] = [
   { id: "safety_notice", title: "Authority requires Finnish and Swedish safety information on products", rate: 0.2, basis: "assumption", when: [{ lacks: "finnish_cx" }, { path: "stores", gte: 1 }], effects: [{ path: "oneOffQ", value: [0.15, 0.3] }, { path: "customerTrust", value: -4 }, { path: "decisionSpeed", value: -3 }], topics: ["language", "regulatory_product"], signal: "Customer complaints about English-only labels" },
   { id: "supplier_delay", title: "Supplier delays to the Nordic DC", rate: 0.1, basis: "assumption", effects: [{ path: "customerExperience", value: -5 }], topics: ["logistics"] },
   { id: "slowdown", title: "Consumer spending slows", rate: 0.08, basis: "assumption", effects: [{ path: "eventDemand", value: -0.06 }], topics: ["demand"] },
+  // Package overload: never fires on its own (rate 0); the engine rolls it when a package exceeds capacity.
+  { id: "too_many", title: "Too many initiatives at once: projects slip", rate: 0, basis: "model", effects: [{ path: "customerExperience", value: [-6, -3] }, { path: "oneOffQ", value: [0.05, 0.12] }, { path: "executionCapacity", value: [-8, -4] }, { path: "alignment", value: -3 }], topics: ["resource_strain"], signal: "Launch dates slip; the same few people own several projects" },
+  // ---- wild cards: rare, high-impact, always assumptions (rates are judgement, not data)
+  { id: "wc_motonet_sold", wildcard: true, title: "Motonet is acquired by a foreign retailer with deep pockets", rate: 0.02, basis: "assumption", why: "Nordic retail keeps consolidating and Motonet is privately owned", effects: [{ path: "competitivePressure", value: [15, 25] }, { path: "motonetDefense", value: 0.6 }, { path: "talentAccess", value: -4 }], topics: ["competitive_price"], signal: "News of a strategic review by Motonet's owners" },
+  { id: "wc_supplier_bankrupt", wildcard: true, title: "A key parts supplier goes bankrupt", rate: 0.02, basis: "assumption", why: "Parts distribution runs on thin margins and a few suppliers cover many lines", effects: [{ path: "customerExperience", value: [-10, -6] }, { path: "oneOffQ", value: [0.1, 0.2] }], topics: ["logistics"], signal: "A supplier asks for prepayment or stretches delivery times" },
+  { id: "wc_data_breach", wildcard: true, title: "Loyalty-programme data breach", rate: 0.015, basis: "assumption", why: "A new market means new systems and partners handling customer data", when: [{ path: "stores", gte: 1 }], effects: [{ path: "customerTrust", value: [-14, -8] }, { path: "oneOffQ", value: 0.15 }, { path: "decisionSpeed", value: -4 }], topics: ["data_privacy"], signal: "Phishing aimed at members; unusual logins to the loyalty system" },
+  { id: "wc_kkv", wildcard: true, title: "Competition authority (KKV) examines aggressive price campaigns", rate: 0.02, basis: "assumption", why: "Below-market pricing by a newcomer can draw complaints from incumbents", when: [{ path: "priceIndex", lte: 97 }], effects: [{ path: "oneOffQ", value: 0.1 }, { path: "decisionSpeed", value: -6 }, { path: "priceIndex", value: 3 }, { path: "boardConfidence", value: -4 }], topics: ["competition_law"], signal: "Incumbents publicly question Thansen's prices" },
+  { id: "wc_se_strike", wildcard: true, title: "Logistics strike in Sweden stops the shared DC", rate: 0.03, basis: "assumption", why: "Swedish transport unions have struck before; Finland depends on one DC", effects: [{ path: "customerExperience", value: [-12, -8] }, { path: "eventDemand", value: -0.04 }], topics: ["logistics", "labour_law"], signal: "Strike notices from Swedish transport unions" },
+  { id: "wc_tariffs", wildcard: true, title: "EU tariffs on imported parts raise purchase costs", rate: 0.02, basis: "assumption", why: "Trade disputes increasingly reach car parts and batteries", effects: [{ path: "oneOffQ", value: [0.1, 0.2] }, { path: "priceIndex", value: 2 }, { path: "customerTrust", value: -2 }], topics: ["trade_policy"], signal: "EU trade defence cases on car parts or batteries" },
+  { id: "wc_mild_winter", wildcard: true, title: "Exceptionally mild winter: tyre and battery demand collapses", rate: 0.04, basis: "assumption", why: "Winters vary a lot; the business plan counts on a normal one", when: [{ path: "winterQuarter", gte: 1 }], effects: [{ path: "eventDemand", value: [-0.14, -0.08] }], topics: ["demand"], signal: "Long-range forecast: warm, snowless start of winter" },
+  { id: "wc_cyber", wildcard: true, title: "Cyber attack takes the webshop down for weeks", rate: 0.03, basis: "assumption", why: "Retail webshops are frequent ransomware targets", when: [{ has: "online" }], effects: [{ path: "customerTrust", value: [-10, -6] }, { path: "oneOffQ", value: 0.2 }, { path: "awareness", value: -3 }], topics: ["online", "data_privacy"], signal: "Failed login spikes; warnings from the hosting provider" },
+  { id: "wc_sweden_crisis", wildcard: true, title: "The Swedish rollout hits a crisis and absorbs the group's cash and people", rate: 0.03, basis: "assumption", why: "Two country entries at once compete for the same people and money", effects: [{ path: "swedenProgress", value: [-25, -15] }, { path: "executionCapacity", value: [-16, -10] }, { path: "boardConfidence", value: -6 }], topics: ["resource_strain", "cash_budget"], signal: "Swedish store openings slip behind plan" },
+  { id: "wc_key_person", wildcard: true, title: "A key person at the Danish HQ leaves", rate: 0.03, basis: "assumption", why: "Few people hold the know-how for new-market openings", effects: [{ path: "decisionSpeed", value: [-10, -6] }, { path: "alignment", value: -5 }, { path: "executionCapacity", value: -5 }], topics: ["key_people"], signal: "Senior expansion staff on LinkedIn 'open to work'" },
+  { id: "wc_fleet_lost", wildcard: true, title: "A large fleet customer goes to a competitor", rate: 0.03, basis: "assumption", why: "Fleet deals are concentrated and incumbents defend them hard", when: [{ has: "b2b" }], effects: [{ path: "b2bAccounts", value: [-30, -15] }, { path: "customerTrust", value: -2 }], topics: ["b2b"], signal: "A fleet customer asks for a price review" },
+  { id: "wc_lease", wildcard: true, title: "A landlord refuses to renew a store lease", rate: 0.02, basis: "assumption", why: "Retail-park owners may prefer an incumbent tenant", when: [{ path: "stores", gte: 2 }], effects: [{ path: "stores", value: -1 }, { path: "oneOffQ", value: 0.25 }], topics: ["footprint"], signal: "Landlord delays the lease renewal talks" },
 ];
 
 function model(s: WorldState) {
@@ -429,6 +444,7 @@ export const thansenFinland: Scenario = {
     language: "Language of service and documentation", regulatory_product: "Product information rules", legal_entity: "Legal form in Finland", labour_law: "Collective agreements and labour law",
     talent: "Recruiting Finnish staff", incentives: "Incentive and bonus schemes", b2b: "Trade customers (workshops)", partner_contracts: "Binding partner contracts", online: "Online channel",
     governance: "Board governance", demand: "Seasonal demand",
+    data_privacy: "Customer data and cyber security", competition_law: "Competition law", trade_policy: "Tariffs and trade policy", key_people: "Key people at headquarters",
   },
   records: [
     { id: "syn-board-2026-06", date: "2026-06", title: "Board minutes 06/2026", synthetic: true, topics: [
@@ -467,8 +483,15 @@ export const thansenFinland: Scenario = {
   ],
   model,
   close,
-  medoidVars: ["cumCash", "revenueQ", "alignment", "customerTrust"],
+  medoidVars: ["cumCash", "revenueQ", "alignment", "customerTrust", "executionCapacity"],
   headline: ["stores", "revenueQ", "grossMarginPct", "ebitQ", "cumCash", "capitalCommitted"],
+  // Packages: about 3 load units at normal execution capacity (60); each excess unit costs capacity and speed.
+  capacity: {
+    of: (st) => (st.v.executionCapacity ?? 0) / 20,
+    overload: [{ path: "executionCapacity", value: [-10, -6] }, { path: "decisionSpeed", value: [-5, -3] }, { path: "alignment", value: -2 }],
+    eventId: "too_many",
+    chancePerUnit: 0.45,
+  },
   tensionCost: [{ path: "alignment", value: -2.5 }, { path: "decisionSpeed", value: -1.5 }],
   notice: "Hypothetical entry. Public facts are sourced; internal leadership records are synthetic and labelled as such. Shares are frequencies in simulated runs, not forecasts.",
 };

@@ -80,3 +80,9 @@ with its basis, ≤ 3 insights, suggestions only where the model says they help,
 ## How to verify
 `npm ci && npm run typecheck && npx vitest run && npm run build` (all green on 29.11. 09:00: 554 tests).
 Browser: `npx vite preview` or serve `dist/`, then click the path in §4.3.
+
+## 7. Categories, decision packages, wild cards (PROMPT_CATEGORIES_PACKAGES_THREATS.md), done
+- **Categories (UI):** six category bubbles around the active node (`categoryInfo`, `★ N suggested`, dimmed when nothing is possible, main blocker on hover). Click opens that category's options as a cluster; exclusive pairs (`exclusivePairs`, derived from `excludes` and opposite flag values) show "⇄ choose one". Taken decisions hang under their category; past categories stay as small ghosts, the path is orange. Max 9 bubbles around the active node.
+- **Threats:** three sections: Likely (≥ `MIN_SHARE`), Possible (rarer; occurrences are now kept with `minor: true`), Wild cards (12 `EventDef`s with `wildcard: true`, 1.5–4 %/quarter, Assumption, `why` + signal, real effects). Stress test works for all. The Analyst shows at most one wild card.
+- **Packages:** `decide()`/`step()` accept `string[]` (max `MAX_PACKAGE` = 3). `packagePlan()` checks each decision against the state after the earlier ones (immediate effects count, delayed do not); infeasible ones are skipped with a note. `DecisionDef.load` (stores 2–3, subsidiary 2, others 1) vs `Scenario.capacity.of` (execution capacity / 20); excess load costs capacity/speed and may trigger "Too many initiatives at once". UI: "+" on options, package tray with load meter, "Try together" chips from the Analyst. `executionCapacity` was added to `medoidVars`.
+- Tests: R7 (wild cards) and R8 (packages) in `core.test.ts`.
