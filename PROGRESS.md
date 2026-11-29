@@ -1,4 +1,4 @@
-STATUS: IN PROGRESS (PROMPT_NIGHT_FINAL, branch akseli/night-final)
+STATUS: DONE for PROMPT_NIGHT_FINAL core + demo (branch akseli/night-final). Next steps: docs/recon-core/HANDOFF.md §4
 
 ## HANDOFF (last updated: see docs/recon-core/HANDOFF.md)
 

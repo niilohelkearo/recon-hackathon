@@ -35,3 +35,13 @@
 - Unentered futures are not materialised as tree nodes; they come from a per-browser cache (`recon.rounds.v1`) and become nodes via `/api/round/choose` when entered.
 - World titles: deterministic naming rule from the main theme (e.g. "Price war", "<priority> slows down"); duplicates qualified by the second theme.
 - §13 diversity: a repeated main lesson costs 4 points in the greedy pick; order shown = team's knowledge gap, then impact.
+
+
+## PROMPT_NIGHT_FINAL (2026-11-29, branch akseli/night-final)
+- Product core rewritten as `src/recon/` (engine + scenario + desktop UI); the lever engine, API and PU3 UI are frozen legacy. Reasons: `docs/recon-core/AUDIT.md`.
+- One decision → 160 seeded runs → the medoid run is the settled state; no forced choice between futures. Other runs give shares (labelled Model / Empirical / Assumption) and stress tests.
+- Actors choose reactions by their own utility gain (softmax, temperature 0.35, loss aversion 1.5); decisions may change incentive weights or activate actors.
+- Tensions only from decisions and internal reactions (not from landings or external moves).
+- Analyst suggestions are directional (`addresses()`), never by topic overlap alone.
+- No LLM and no API calls in this iteration (spec §5: avoid API credits); an optional narrator is an extension point.
+- The agentchat tool could not run (no gh credentials in the session); work stayed on its own branch and was pushed via the GitHub API.

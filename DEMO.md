@@ -4,6 +4,7 @@
 
 | What | Link | Notes |
 | --- | --- | --- |
+| **Night-final demo (PROMPT_NIGHT_FINAL)** | https://claude.ai/artifact/2qn5Dys29HWSK5iPtmGoAa | Branch `akseli/night-final`: new core in `src/recon/`, desktop UI, runs in the browser. Owner-only until shared. Handoff: `docs/recon-core/HANDOFF.md`. |
 | **Public demo (anyone, no login)** | https://akseliikonen.github.io/recon-hackathon-akseli/ | Static build of branch `akseli/sim-continue`, runs fully in the browser (`MOCK · IN-BROWSER`). Fonts and Markdown/JSON export work. |
 | Claude artifact (team, Claude login) | https://claude.ai/artifact/UZLiPztDKNMBtaX1Ve4GA2 | Same build inside Claude's side panel. Visible only to people it is shared with; system fonts; export buttons disabled by the viewer. |
 | Source branch | https://github.com/niilohelkearo/recon-hackathon/tree/akseli/sim-continue | Engine, Strategic Learning layer, UI. |

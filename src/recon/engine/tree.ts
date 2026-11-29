@@ -37,7 +37,7 @@ export function decide(sc: Scenario, tree: Tree, fromId: string, decisionId: str
     if (why.length) throw new Error(`Not feasible: ${why.join("; ")}`);
   }
   const out = step(sc, from.state, decisionId, tree.seed, fromId, { force: opts.force, runs: opts.runs });
-  const result = { ...out.result, ...analyse(sc, out.state, out.result) };
+  const result = { ...out.result, ...analyse(sc, out.state, out.result, from.state) };
   const label = opts.label ?? `${quarterLabel(sc, out.state.quarter)} · ${d ? d.title : "Continue without a new decision"}`;
   return addNode(tree, { parentId: fromId, decisionId, kind: opts.force ? "stress" : d ? "decision" : "continue", label, state: out.state, result, notes: [] });
 }

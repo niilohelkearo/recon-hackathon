@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { detectTensions, reactionGain } from "../engine/actors";
-import { coverage, NOT_IN_RECORDS } from "../engine/analyst";
+import { addresses, coverage, NOT_IN_RECORDS } from "../engine/analyst";
 import { applyEffects, bindScenario, clone, initialState } from "../engine/state";
 import { step } from "../engine/step";
 import { changeDecision, compare, decide, newTree, pathTo, stressTest } from "../engine/tree";
@@ -113,6 +113,17 @@ describe("R5 the Analyst ranks by what the records do not already cover", () => 
     expect(coverage(sc, "competitive_price")).toBeGreaterThan(coverage(sc, "decision_rights"));
     expect(coverage(sc, "decision_rights")).toBe(NOT_IN_RECORDS);
     expect(coverage(sc, "resource_strain")).toBeLessThan(NOT_IN_RECORDS);
+  });
+  it("suggestions are directional: they must reduce the risk in the model, not just share a topic", () => {
+    bindScenario(sc);
+    const { node } = walk(["fi_branch", "hire_cm"]);
+    const s = node.state;
+    const d = (id: string) => sc.decisions.find((x) => x.id === id)!;
+    expect(addresses(sc, s, d("decision_rights"), "tension:fi_cm|nordic_mgmt")).toBe(true);
+    expect(addresses(sc, s, d("cluster_stores"), "tension:fi_cm|nordic_mgmt")).toBe(false);
+    const t = walk(["fi_branch", "pilot_stores", null]).node.state;
+    expect(addresses(sc, t, d("finnish_cx"), "event:safety_notice")).toBe(true);
+    expect(addresses(sc, t, d("price_below"), "event:safety_notice")).toBe(false);
   });
   it("shows at most three insights and labels the basis", () => {
     const { node } = walk(["fi_branch", "hire_cm"]);

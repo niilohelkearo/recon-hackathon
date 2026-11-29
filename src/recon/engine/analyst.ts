@@ -1,7 +1,9 @@
 // AI Analyst (deterministic): decides which findings matter for THIS leadership team, using what its
 // meeting records already cover. Relevance = impact × likelihood × (1 − coverage).
+import { chooseReaction } from "./actors";
+import { applyEffects, checkAll, clone, targetGap } from "./state";
 import { blockers, feasibility, unlockers } from "./step";
-import type { Cond, Coverage, Finding, OptionView, Scenario, StepResult, WorldState } from "./types";
+import type { Cond, Coverage, DecisionDef, Finding, OptionView, Scenario, StepResult, WorldState } from "./types";
 
 const DEPTH: Record<Coverage, number> = { thorough: 0.8, mentioned: 0.45, assumed_fine: 0.1 };
 /** Not in the records is not the same as unknown to leadership: only a moderate novelty bonus. */
@@ -31,9 +33,38 @@ export function recordsLine(sc: Scenario, topics: string[]): string {
   return parts.join(" · ");
 }
 
+/**
+ * Does a decision address an occurrence? Directional, computed with the model, not by topic overlap:
+ * a reaction becomes clearly less likely, an event's precondition disappears, or a tension's losing
+ * side gets its unmet targets reduced (or one side leaves).
+ */
+export function addresses(sc: Scenario, state: WorldState, d: DecisionDef, key: string): boolean {
+  const after = clone(state);
+  applyEffects(after, d.effects, "mid", d.id, true);
+  sc.model(after);
+  const [kind, rest] = [key.slice(0, key.indexOf(":")), key.slice(key.indexOf(":") + 1)];
+  if (kind === "reaction") {
+    const [aid, rid] = rest.split(".");
+    const def = sc.actors.find((a) => a.id === aid);
+    if (!def) return false;
+    const p = (s: WorldState) => chooseReaction(sc, def, s, s, null).options.find((o) => o.id === rid)?.p ?? 0;
+    return p(after) < p(state) - 0.15;
+  }
+  if (kind === "event") {
+    const ev = sc.events.find((e) => e.id === rest);
+    return Boolean(ev && checkAll(state, ev.when) && !checkAll(after, ev.when));
+  }
+  const [a, b] = rest.split("|");
+  if (!after.actors[a]?.active || !after.actors[b]?.active) return false;
+  return [a, b].some((id) => {
+    const def = sc.actors.find((x) => x.id === id);
+    return def ? targetGap(after, def) < targetGap(state, def) - 0.3 : false;
+  });
+}
+
 const fmtMoney = (x: number) => `${x >= 0 ? "+" : "−"}${Math.abs(x).toFixed(1)} M€`;
 
-export function analyse(sc: Scenario, state: WorldState, result: Omit<StepResult, "findings" | "options" | "headline">): Pick<StepResult, "findings" | "options" | "headline"> {
+export function analyse(sc: Scenario, state: WorldState, result: Omit<StepResult, "findings" | "options" | "headline">, parent?: WorldState): Pick<StepResult, "findings" | "options" | "headline"> {
   const cashVar = sc.vars.find((v) => v.id === sc.medoidVars[0]);
   const cashScale = cashVar?.scale ?? 1;
   const cands: Finding[] = [];
@@ -47,7 +78,7 @@ export function analyse(sc: Scenario, state: WorldState, result: Omit<StepResult
       id: o.key,
       type: o.kind === "tension" ? "tension" : neg ? "risk" : "opportunity",
       headline: o.title,
-      why: `${o.why} Compared with runs where it does not happen: ${cashVar?.label.toLowerCase() ?? "cash"} ${fmtMoney(o.impactCash)}, capabilities ${o.impactCaps >= 0 ? "+" : "−"}${Math.abs(o.impactCaps).toFixed(1)} pts.`,
+      why: o.share >= 0.999 ? `${o.why} Happens in every simulated run of this quarter.` : `${o.why} Compared with runs where it does not happen: ${cashVar?.label.toLowerCase() ?? "cash"} ${fmtMoney(o.impactCash)}, capabilities ${o.impactCaps >= 0 ? "+" : "−"}${Math.abs(o.impactCaps).toFixed(1)} pts.`,
       records: recordsLine(sc, o.topics),
       basis: o.basis,
       share: o.share,
@@ -86,12 +117,10 @@ export function analyse(sc: Scenario, state: WorldState, result: Omit<StepResult
       addressedBy: unlock,
     });
   }
+  const feasibleNow = sc.decisions.filter((d) => feasibility(sc, state, d).length === 0);
   for (const c of cands) {
     if (c.type === "blocked") continue;
-    c.addressedBy = sc.decisions
-      .filter((d) => !state.decided.includes(d.id) && d.topics.some((t) => c.topics.includes(t)) && feasibility(sc, state, d).length === 0)
-      .map((d) => d.id)
-      .slice(0, 3);
+    c.addressedBy = feasibleNow.filter((d) => addresses(sc, state, d, c.id)).map((d) => d.id).slice(0, 3);
   }
   cands.sort((a, b) => b.score - a.score);
   const strong = cands.filter((c) => c.score >= MIN_SCORE);
@@ -108,15 +137,28 @@ export function analyse(sc: Scenario, state: WorldState, result: Omit<StepResult
     return { id: d.id, title: d.title, category: d.category, summary: d.summary, feasible: blockedBy.length === 0, blockedBy, suggested: false };
   });
   const relevance = (id: string) => {
-    const d = sc.decisions.find((x) => x.id === id)!;
-    return cands.slice(0, 6).reduce((a, f) => a + (f.addressedBy.includes(id) ? 2 * f.score : d.topics.some((t) => f.topics.includes(t)) ? f.score : 0), 0);
+    return cands.slice(0, 6).reduce((a, f) => a + (f.addressedBy.includes(id) ? f.score : 0), 0);
   };
   const ranked = options.filter((o) => o.feasible).sort((a, b) => relevance(b.id) - relevance(a.id));
   for (const o of ranked.slice(0, 3)) {
     if (relevance(o.id) <= 0) continue;
     o.suggested = true;
-    const f = cands.slice(0, 6).find((x) => x.addressedBy.includes(o.id)) ?? cands.slice(0, 6).find((x) => sc.decisions.find((d) => d.id === o.id)!.topics.some((t) => x.topics.includes(t)));
+    const f = cands.slice(0, 6).find((x) => x.addressedBy.includes(o.id));
     o.reason = f ? (f.type === "blocked" ? `Unlocks: ${f.why.replace(/^Blocked: /, "").replace(/\.$/, "")}` : `Addresses: ${f.headline}`) : undefined;
+  }
+
+  // Nothing pressing: suggest what the last move made possible, favouring topics the records barely cover.
+  if (parent && !options.some((o) => o.suggested)) {
+    const novelty = (id: string) => {
+      const ts = sc.decisions.find((d) => d.id === id)!.topics;
+      return ts.reduce((a, t) => a + (1 - coverage(sc, t)), 0) / Math.max(1, ts.length);
+    };
+    const unlocked = options.filter((o) => o.feasible && feasibility(sc, parent, sc.decisions.find((d) => d.id === o.id)!).some((w) => !w.startsWith("Already decided")));
+    for (const o of unlocked.sort((a, b) => novelty(b.id) - novelty(a.id)).slice(0, 3)) {
+      const ts = sc.decisions.find((d) => d.id === o.id)!.topics.filter((t) => coverage(sc, t) <= NOT_IN_RECORDS + 1e-9).map((t) => sc.topics[t] ?? t);
+      o.suggested = true;
+      o.reason = `Now possible${ts.length ? `; your records say little about ${ts.slice(0, 2).join(" and ").toLowerCase()}` : ""}`;
+    }
   }
 
   const dec = sc.decisions.find((d) => d.id === result.decisionId);

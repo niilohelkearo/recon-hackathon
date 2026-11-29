@@ -204,6 +204,8 @@ export function step(sc: Scenario, parent: WorldState, decisionId: string | null
   return { state: settled.state, runs, result: { decisionId: decisionId ?? "continue", runs: n, settledRun, occurrences, spread } };
 }
 
+const lowerFirst = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
+
 function describeKey(sc: Scenario, key: string): Omit<Occurrence, "key" | "share" | "impactCash" | "impactCaps" | "inSettled"> {
   const [kind, rest] = [key.slice(0, key.indexOf(":")), key.slice(key.indexOf(":") + 1)];
   const label = (id: string) => sc.vars.find((v) => v.id === id)?.label.toLowerCase() ?? id;
@@ -211,12 +213,12 @@ function describeKey(sc: Scenario, key: string): Omit<Occurrence, "key" | "share
     const [aid, rid] = rest.split(".");
     const a = sc.actors.find((x) => x.id === aid)!;
     const r = a.reactions.find((x) => x.id === rid)!;
-    return { kind: "reaction", actorId: aid, title: `${a.name}: ${r.label}`, basis: "model" as Basis, signal: r.signal, topics: [...(r.topics ?? []), ...(a.topics ?? [])], why: `${a.name} is rewarded on ${a.incentiveNote.toLowerCase()}; this option scores best for it on ${Object.keys(a.incentives).length ? Object.keys(a.incentives).map(label).slice(0, 2).join(" and ") : "its own net benefit"}.` };
+    return { kind: "reaction", actorId: aid, title: `${a.name}: ${r.label}`, basis: "model" as Basis, signal: r.signal, topics: [...(r.topics ?? []), ...(a.topics ?? [])], why: `${a.name} is rewarded on ${lowerFirst(a.incentiveNote)}; this option scores best for it on ${Object.keys(a.incentives).length ? Object.keys(a.incentives).map(label).slice(0, 2).join(" and ") : "its own net benefit"}.` };
   }
   if (kind === "event") {
     const e = sc.events.find((x) => x.id === rest)!;
     return { kind: "event", title: e.title, basis: e.basis, signal: e.signal, topics: e.topics, why: e.source ? `Base rate from ${e.source}.` : `Assumed rate ${Math.round(e.rate * 100)} % per quarter.` };
   }
   const [a, b] = rest.split("|").map((id) => sc.actors.find((x) => x.id === id)!);
-  return { kind: "tension", actorId: b.id, title: `Internal tension: ${a.name} ↔ ${b.name}`, basis: "model", topics: [...new Set([...(a.topics ?? []), ...(b.topics ?? [])])], why: `Their incentives pull apart: ${a.name} — ${a.incentiveNote.toLowerCase()}; ${b.name} — ${b.incentiveNote.toLowerCase()}. One side gains from the move, the other loses.` };
+  return { kind: "tension", actorId: b.id, title: `Internal tension: ${a.name} ↔ ${b.name}`, basis: "model", topics: [...new Set([...(a.topics ?? []), ...(b.topics ?? [])])], why: `Their incentives pull apart: ${a.name} — ${lowerFirst(a.incentiveNote)}; ${b.name} — ${lowerFirst(b.incentiveNote)}. One side gains from the move, the other loses.` };
 }
