@@ -1,15 +1,16 @@
 // The centre column (§1, §2, §5A, §5B, §5E): top cloud with dim history flanks, the round-table ring of option
 // clouds, and the phase transition that turns the chosen option into the new top cloud.
-import { animate, motionValue } from "framer-motion";
+import { AnimatePresence, animate, motion, motionValue } from "framer-motion";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { StageView } from "../engine";
 import { CarouselArrows, SPIN, StageCloud, type RingRef, type StageEntity } from "./Carousel";
+import type { StepOutcome } from "./useGame";
 import { freeSlot, mod, nearestTurn, ringAngle, ringSlots, stageLayout } from "./ringGeometry";
 
 interface StageProps {
   view: StageView;
-  /** Resolves true once the new view is in place. */
-  onDecide: (decisionId: string) => Promise<boolean>;
+  /** Resolves once the new view is in place, or says why it is not. */
+  onDecide: (decisionId: string) => Promise<StepOutcome>;
   onReset: () => void;
   dataOpen: boolean;
   onToggleData: () => void;
@@ -17,6 +18,8 @@ interface StageProps {
 
 const FLANKS = 4;
 const GONE_MS = 720;
+const NOTICE_MS = 4200;
+const DECIDE_FAILED = "That decision could not be taken. Choose another option, or start a new game.";
 let uid = 0;
 const nextKey = () => `c${++uid}`;
 
@@ -68,6 +71,12 @@ export function Stage({ view, onDecide, onReset, dataOpen, onToggleData }: Stage
   /** Set while a decision is in flight: the next view change is the second half of the phase transition. */
   const inFlight = useRef(false);
   const seenNode = useRef(view.nodeId);
+  const viewRef = useRef(view);
+  viewRef.current = view;
+  /** A calm one-line message in the centre (a decision the engine refused). Fades in and out. */
+  const [notice, setNotice] = useState<{ id: number; text: string } | null>(null);
+  /** Pointer or keyboard: decides what Enter means while a button still has focus from a click. */
+  const byKeyboard = useRef(false);
   const timers = useRef<number[]>([]);
   const later = useCallback((fn: () => void, ms: number) => {
     timers.current.push(window.setTimeout(fn, ms));
@@ -152,14 +161,28 @@ export function Stage({ view, onDecide, onReset, dataOpen, onToggleData }: Stage
         });
       });
       later(prune, GONE_MS + 80);
-      const current = view;
-      void onDecide(chosen.id).then((ok) => {
-        if (ok) return;
+      void onDecide(chosen.id).then((outcome) => {
+        if (outcome === "ok") {
+          // Safety net: the view effect below finishes the transition; if it never ran, rebuild softly.
+          later(() => {
+            if (!inFlight.current) return;
+            inFlight.current = false;
+            rebuild(viewRef.current);
+          }, 600);
+          return;
+        }
+        if (!inFlight.current) return;
         inFlight.current = false;
-        rebuild(current);
+        // Nothing snaps back: the stage re-forms from the unchanged view and says what happened.
+        rebuild(viewRef.current);
+        if (outcome === "failed") {
+          const id = performance.now();
+          setNotice({ id, text: DECIDE_FAILED });
+          later(() => setNotice((n) => (n?.id === id ? null : n)), NOTICE_MS);
+        }
       });
     },
-    [later, onDecide, prune, rebuild, view],
+    [later, onDecide, prune, rebuild],
   );
 
   // §2.4: the new step's options condense in the ring; the flanks settle on what the engine says was offered.
@@ -204,7 +227,9 @@ export function Stage({ view, onDecide, onReset, dataOpen, onToggleData }: Stage
     later(() => lock(false), 620);
   }, [view, later, prune, rebuild]);
 
-  // Keyboard: ← → turn the ring, Enter takes the front option.
+  // Keyboard: ← → turn the ring, Enter takes the front option. Enter keeps that meaning after any button was
+  // clicked with the pointer (arrow, Data, New game, a panel row): only while typing in a field, on a cloud that
+  // has focus (it handles Enter itself), or on a button reached with Tab does Enter belong to that element.
   const frontEntity = ents.find((e) => e.role === "ring" && !e.gone && e.ring === ringRef.current && e.ringIndex === front);
   useEffect(() => {
     const onKey = (ev: KeyboardEvent) => {
@@ -218,15 +243,32 @@ export function Stage({ view, onDecide, onReset, dataOpen, onToggleData }: Stage
         ev.preventDefault();
         turnBy(1);
       } else if (ev.key === "Enter") {
-        if (t?.closest?.("button, a, [role='button']")) return;
-        if (!frontEntity) return;
+        // A cloud that has focus and is clickable takes Enter itself (rotate to front, or decide).
+        if (ev.defaultPrevented || ev.repeat || t?.closest?.(".cx-ent [role='button']")) return;
+        const control = t?.closest?.<HTMLElement>("button, a[href], [role='button'], summary");
+        if (control && byKeyboard.current) return;
         ev.preventDefault();
+        control?.blur();
+        if (!frontEntity) return;
         if (frontEntity.kind === "own") root.current?.querySelector<HTMLInputElement>(".cx-own-input")?.focus();
         else commit(frontEntity);
       }
     };
+    // Tab means the user is walking the controls by keyboard; any pointer press means they are not.
+    const onTab = (ev: KeyboardEvent) => {
+      if (ev.key === "Tab") byKeyboard.current = true;
+    };
+    const onPointer = () => {
+      byKeyboard.current = false;
+    };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("keydown", onTab, true);
+    window.addEventListener("pointerdown", onPointer, true);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keydown", onTab, true);
+      window.removeEventListener("pointerdown", onPointer, true);
+    };
   }, [commit, dataOpen, frontEntity, turnBy]);
 
   // Dev-only: `?play=1` takes the front option shortly after load, so the phase transition can be captured.
@@ -247,7 +289,15 @@ export function Stage({ view, onDecide, onReset, dataOpen, onToggleData }: Stage
   const activeRing = ringRef.current;
   return (
     <main ref={root} className="cx-stage" data-locked={locked || undefined}>
-      <button type="button" className="cx-quiet cx-newgame" disabled={locked} onClick={onReset}>
+      <button
+        type="button"
+        className="cx-quiet cx-newgame"
+        disabled={locked}
+        onClick={(ev) => {
+          if (ev.detail > 0) ev.currentTarget.blur();
+          onReset();
+        }}
+      >
         New game
       </button>
 
@@ -257,7 +307,32 @@ export function Stage({ view, onDecide, onReset, dataOpen, onToggleData }: Stage
 
       <CarouselArrows y={layout.ring.cy + layout.ring.ry * 0.35} disabled={locked || activeRing.count < 2} onTurn={turnBy} />
 
-      <button type="button" className="cx-quiet cx-data" aria-expanded={dataOpen} onClick={onToggleData}>
+      <AnimatePresence>
+        {notice && (
+          <motion.p
+            key={notice.id}
+            className="cx-notice"
+            role="status"
+            style={{ top: (layout.topY + layout.topH / 2 + layout.ring.cy - layout.ring.ry) / 2 }}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 0.82, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
+          >
+            {notice.text}
+          </motion.p>
+        )}
+      </AnimatePresence>
+
+      <button
+        type="button"
+        className="cx-quiet cx-data"
+        aria-expanded={dataOpen}
+        onClick={(ev) => {
+          if (ev.detail > 0) ev.currentTarget.blur();
+          onToggleData();
+        }}
+      >
         Data
       </button>
     </main>

@@ -2,7 +2,7 @@
 // on the ring it follows the ring's rotation; when a decision is made the same cloud (same particles) blends
 // into the top slot or a flank slot, so the chosen option really flies up and becomes the title.
 import { animate, motion, useMotionValue, type MotionValue } from "framer-motion";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import { OwnDecision } from "./OwnDecision";
 import { ParticleCloud } from "./ParticleCloud";
 import { cloudLook, slotFor, type Role } from "./TopCloud";
@@ -160,14 +160,19 @@ export function StageCloud({ entity: e, layout, front, locked, onPick, onCommit 
 
 /** Thin, very quiet arrows at the far edges of the centre column. */
 export function CarouselArrows({ y, disabled, onTurn }: { y: number; disabled: boolean; onTurn: (dir: -1 | 1) => void }) {
+  // A pointer click does not leave focus on the arrow: the next Enter decides, it does not turn the ring again.
+  const turn = (ev: MouseEvent<HTMLButtonElement>, dir: -1 | 1) => {
+    if (ev.detail > 0) ev.currentTarget.blur();
+    onTurn(dir);
+  };
   return (
     <>
-      <button type="button" className="cx-arrow cx-arrow-left" style={{ top: y }} disabled={disabled} aria-label="Previous option" onClick={() => onTurn(-1)}>
+      <button type="button" className="cx-arrow cx-arrow-left" style={{ top: y }} disabled={disabled} aria-label="Previous option" onClick={(ev) => turn(ev, -1)}>
         <svg width="14" height="28" viewBox="0 0 14 28" fill="none" aria-hidden="true">
           <path d="M12 2 2 14l10 12" stroke="currentColor" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </button>
-      <button type="button" className="cx-arrow cx-arrow-right" style={{ top: y }} disabled={disabled} aria-label="Next option" onClick={() => onTurn(1)}>
+      <button type="button" className="cx-arrow cx-arrow-right" style={{ top: y }} disabled={disabled} aria-label="Next option" onClick={(ev) => turn(ev, 1)}>
         <svg width="14" height="28" viewBox="0 0 14 28" fill="none" aria-hidden="true">
           <path d="m2 2 10 12L2 26" stroke="currentColor" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
