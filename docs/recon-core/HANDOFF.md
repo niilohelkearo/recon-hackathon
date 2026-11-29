@@ -86,3 +86,19 @@ Browser: `npx vite preview` or serve `dist/`, then click the path in §4.3.
 - **Threats:** three sections: Likely (≥ `MIN_SHARE`), Possible (rarer; occurrences are now kept with `minor: true`), Wild cards (12 `EventDef`s with `wildcard: true`, 1.5–4 %/quarter, Assumption, `why` + signal, real effects). Stress test works for all. The Analyst shows at most one wild card.
 - **Packages:** `decide()`/`step()` accept `string[]` (max `MAX_PACKAGE` = 3). `packagePlan()` checks each decision against the state after the earlier ones (immediate effects count, delayed do not); infeasible ones are skipped with a note. `DecisionDef.load` (stores 2–3, subsidiary 2, others 1) vs `Scenario.capacity.of` (execution capacity / 20); excess load costs capacity/speed and may trigger "Too many initiatives at once". UI: "+" on options, package tray with load meter, "Try together" chips from the Analyst. `executionCapacity` was added to `medoidVars`.
 - Tests: R7 (wild cards) and R8 (packages) in `core.test.ts`.
+
+## 7. Cinematic particle UI (29.11. 13:00, spec `docs/recon-core/PROMPT_UI_CINEMATIC.md`, branch `ttaika/cinematic-ui`)
+`index.html` now loads `src/recon/cinema/main.tsx`; the bubble UI in `src/recon/ui/` is kept but no longer the entry.
+- **Engine → UI contract:** `stageView(sc, tree, nodeId): StageView` (`src/recon/engine/stage.ts`, types in `stageTypes.ts`) groups each step into
+  **Decisions** (best 7 feasible options, `weight` → cloud size/density, `realisation` likelihood from 10 seeded one-quarter previews, friction tags),
+  **Threats** (negative occurrences, tensions, wild cards, leadership blind spots; stakeholder + friction tags; background **world views** — macro,
+  labour, regulatory, operating — from `Scenario.worldViews`, shares over the node's runs, linked to the threats they raise) and **Data**
+  (assumptions, stakeholder effects, reasoning chain, headline numbers p10–p90, method, sources). No world-view selector anywhere.
+  Generic rules: at least two non-physical options in the top 7 when feasible; `DecisionDef.headlineMove` keeps store openings visible.
+- **UI** (`src/recon/cinema/`): `ParticleCloud` (canvas, one shared rAF loop, idle drift + breathing, mouse vibration + 1.15–1.2× expansion,
+  fog-in), `Stage`/`Carousel`/`TopCloud` (3D round-table ring, arrows/keys/click to rotate, front click or Enter decides, flight of the chosen cloud
+  to the top, siblings become dim flanks), `useGame` + `gameWorker` (decide/stageView off the main thread, localStorage with fingerprint),
+  `panels.tsx` (Threats + world views left, AI analysis + local Ask right, Data drawer from the bottom). No numbers on clouds; likelihoods only in Data.
+- Verify: `npm run typecheck && npx vitest run && npm run build`; plan + review ledger: `docs/plans/cinematic-ui-plan.md`.
+- Next: watch the motion in a headed browser on the demo laptop (high-DPI frame rate unverified); remove `src/recon/cinema/panels-demo.*` and
+  `particles/demo.*` dev harnesses when no longer needed; a second scenario would prove the stage layer is company-agnostic.
