@@ -1,6 +1,8 @@
-// CONTRACT STUB — Task 2 replaces the body with the canvas particle renderer (PROMPT_UI_CINEMATIC §4).
+// Canvas particle cloud (PROMPT_UI_CINEMATIC §4): white particle fog in an ellipse, always breathing, reacting to the mouse.
 // The props below are the contract: other tasks use them as written. Do not change their meaning.
-import type { CSSProperties, ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type Ref } from "react";
+import { CloudSim, type CloudProps } from "./particles/cloud";
+import { registerCloud } from "./particles/loop";
 
 export interface ParticleCloudProps {
   /** Box size in CSS px. The cloud is an ellipse inscribed in this box. May change over time (smooth re-layout). */
@@ -24,18 +26,108 @@ export interface ParticleCloudProps {
   className?: string;
   style?: CSSProperties;
   ariaLabel?: string;
+  /** Additive (Task 2): ref to the root element, e.g. for measuring or `motion.create(ParticleCloud)`. */
+  ref?: Ref<HTMLDivElement>;
 }
 
-export function ParticleCloud({ width, height, children, onClick, className, style, ariaLabel, dim = 1 }: ParticleCloudProps) {
+const canvasStyle: CSSProperties = { position: "absolute", left: "50%", top: "50%", transform: "translate(-50%, -50%)", pointerEvents: "none" };
+// The label sits on the densest part of the fog: a black halo keeps white type readable without a box behind it.
+const labelStyle: CSSProperties = { position: "relative", textAlign: "center", maxWidth: "76%", textShadow: "0 0 3px #000, 0 0 10px #000, 0 0 18px rgba(0,0,0,0.85)" };
+
+function assignRef<T>(ref: Ref<T> | undefined, value: T | null): void {
+  if (typeof ref === "function") ref(value);
+  else if (ref) (ref as { current: T | null }).current = value;
+}
+
+export function ParticleCloud({
+  width,
+  height,
+  density,
+  dim = 1,
+  accent = false,
+  interactive = true,
+  materialize = true,
+  seed,
+  children,
+  onClick,
+  className,
+  style,
+  ariaLabel,
+  ref,
+}: ParticleCloudProps) {
+  const autoSeed = useId();
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const labelRef = useRef<HTMLDivElement | null>(null);
+  const simRef = useRef<CloudSim | null>(null);
+  const [focused, setFocused] = useState(false);
+  const clickable = typeof onClick === "function";
+  const cloudSeed = seed ?? autoSeed;
+
+  // Keyboard focus shows as the accent tint (plus a faint ring), the same language as an active choice.
+  const props: CloudProps = { width, height, density, dim, accent: accent || focused, interactive, materialize, seed: cloudSeed };
+  const latest = useRef(props);
+  latest.current = props;
+
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    const canvas = canvasRef.current;
+    if (!root || !canvas) return;
+    const sim = new CloudSim(latest.current);
+    sim.attach(root, canvas, labelRef.current);
+    simRef.current = sim;
+    const unregister = registerCloud(sim);
+    return () => {
+      unregister();
+      sim.detach();
+      simRef.current = null;
+    };
+  }, [cloudSeed]);
+
+  useLayoutEffect(() => {
+    simRef.current?.setProps(latest.current);
+  });
+
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (!onClick || e.target !== e.currentTarget || e.repeat) return;
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      onClick();
+    }
+  };
+
   return (
     <div
+      ref={(el) => {
+        rootRef.current = el;
+        assignRef(ref, el);
+      }}
       className={className}
-      role={onClick ? "button" : undefined}
+      role={clickable ? "button" : undefined}
+      tabIndex={clickable ? 0 : undefined}
       aria-label={ariaLabel}
       onClick={onClick}
-      style={{ position: "relative", width, height, display: "grid", placeItems: "center", borderRadius: "50%", background: `radial-gradient(closest-side, rgba(255,255,255,${0.18 * dim}), transparent)`, ...style }}
+      onKeyDown={clickable ? onKeyDown : undefined}
+      onFocus={clickable ? (e) => setFocused(e.target === e.currentTarget && e.currentTarget.matches(":focus-visible")) : undefined}
+      onBlur={clickable ? () => setFocused(false) : undefined}
+      style={{
+        position: "relative",
+        width,
+        height,
+        display: "grid",
+        placeItems: "center",
+        borderRadius: "50%",
+        cursor: clickable ? "pointer" : undefined,
+        outline: focused ? "1px solid rgba(255,107,0,0.55)" : "none",
+        outlineOffset: 6,
+        WebkitTapHighlightColor: "transparent",
+        ...style,
+      }}
     >
-      <div style={{ position: "relative", textAlign: "center" }}>{children}</div>
+      <canvas ref={canvasRef} aria-hidden="true" style={canvasStyle} />
+      <div ref={labelRef} style={labelStyle}>
+        {children}
+      </div>
     </div>
   );
 }
