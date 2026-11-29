@@ -52,7 +52,7 @@ const NO_GATE = { lacks: "stage_gate", why: "The board's stage gate is on: no ne
 const decisions: DecisionDef[] = [
   // ---- physical
   {
-    id: "pilot_stores", load: 2, title: "Open 2 pilot stores in the capital area", category: "physical", topics: ["footprint"],
+    id: "pilot_stores", headlineMove: true, load: 2, title: "Open 2 pilot stores in the capital area", category: "physical", topics: ["footprint"],
     summary: "Lease, fit out and staff two stores; they open next quarter.",
     requires: [ENTITY, NO_GATE],
     effects: [
@@ -67,7 +67,7 @@ const decisions: DecisionDef[] = [
     assumptions: [{ text: "About 1 M€ per store for fit-out and inventory (Puuilo reports 0.3 M€ capex + 1.5 M€ inventory for its larger stores)", basis: "empirical" }],
   },
   {
-    id: "cluster_stores", load: 3, title: "Open a 6-store cluster (capital area + Tampere)", category: "physical", topics: ["footprint", "resource_strain"],
+    id: "cluster_stores", headlineMove: true, load: 3, title: "Open a 6-store cluster (capital area + Tampere)", category: "physical", topics: ["footprint", "resource_strain"],
     summary: "Six stores at once for faster awareness and scale; they open in two quarters.",
     requires: [ENTITY, NO_GATE, { path: "executionCapacity", gte: 50, why: "Execution capacity is too low for six openings at once (needs 50)" }],
     effects: [
@@ -310,7 +310,7 @@ const actors: ActorDef[] = [
     incentives: { homeService: 1 }, targets: { homeService: { gte: 95 } }, topics: ["logistics"],
     incentiveNote: "Service level to the home-market stores",
     reactions: [
-      { id: "deprioritise_fi", label: "Serve home-market stores first when the DC is full", when: [{ path: "dcLoad", gte: 85 }], effects: [{ path: "customerExperience", value: [-10, -6] }, { path: "homeServiceBoost", value: 8 }], topics: ["logistics", "resource_strain"], signal: "In-stock rate in Finnish stores falls below 95 %" },
+      { id: "deprioritise_fi", label: "Serve home-market stores first when the DC is full", when: [{ path: "dcLoad", gte: 85 }], effects: [{ path: "customerExperience", value: [-10, -6] }, { path: "homeServiceBoost", value: 8 }], topics: ["logistics", "resource_strain"], signal: "In-stock rate in Finnish stores drops below the service target" },
     ],
   },
   {
@@ -357,7 +357,7 @@ const events: EventDef[] = [
   { id: "too_many", stakeholder: "leadership", title: "Too many initiatives at once: projects slip", rate: 0, basis: "model", effects: [{ path: "customerExperience", value: [-6, -3] }, { path: "oneOffQ", value: [0.05, 0.12] }, { path: "executionCapacity", value: [-8, -4] }, { path: "alignment", value: -3 }], topics: ["resource_strain"], signal: "Launch dates slip; the same few people own several projects" },
   // ---- wild cards: rare, high-impact, always assumptions (rates are judgement, not data)
   { id: "wc_motonet_sold", stakeholder: "competitors", wildcard: true, title: "Motonet is acquired by a foreign retailer with deep pockets", rate: 0.02, basis: "assumption", why: "Nordic retail keeps consolidating and Motonet is privately owned", effects: [{ path: "competitivePressure", value: [15, 25] }, { path: "motonetDefense", value: 0.6 }, { path: "talentAccess", value: -4 }], topics: ["competitive_price"], signal: "News of a strategic review by Motonet's owners" },
-  { id: "wc_supplier_bankrupt", stakeholder: "suppliers", wildcard: true, title: "A key parts supplier goes bankrupt", rate: 0.02, basis: "assumption", why: "Parts distribution runs on thin margins and a few suppliers cover many lines", effects: [{ path: "customerExperience", value: [-10, -6] }, { path: "oneOffQ", value: [0.1, 0.2] }], topics: ["logistics"], signal: "A supplier asks for prepayment or stretches delivery times" },
+  { id: "wc_supplier_bankrupt", stakeholder: "suppliers", wildcard: true, title: "A key parts supplier goes bankrupt", rate: 0.02, basis: "assumption", why: "Parts distribution operates on thin margins and a few suppliers cover many lines", effects: [{ path: "customerExperience", value: [-10, -6] }, { path: "oneOffQ", value: [0.1, 0.2] }], topics: ["logistics"], signal: "A supplier asks for prepayment or stretches delivery times" },
   { id: "wc_data_breach", stakeholder: "customers", wildcard: true, title: "Loyalty-programme data breach", rate: 0.015, basis: "assumption", why: "A new market means new systems and partners handling customer data", when: [{ path: "stores", gte: 1 }], effects: [{ path: "customerTrust", value: [-14, -8] }, { path: "oneOffQ", value: 0.15 }, { path: "decisionSpeed", value: -4 }], topics: ["data_privacy"], signal: "Phishing aimed at members; unusual logins to the loyalty system" },
   { id: "wc_kkv", stakeholder: "authorities", wildcard: true, title: "Competition authority (KKV) examines aggressive price campaigns", rate: 0.02, basis: "assumption", why: "Below-market pricing by a newcomer can draw complaints from incumbents", when: [{ path: "priceIndex", lte: 97 }], effects: [{ path: "oneOffQ", value: 0.1 }, { path: "decisionSpeed", value: -6 }, { path: "priceIndex", value: 3 }, { path: "boardConfidence", value: -4 }], topics: ["competition_law"], signal: "Incumbents publicly question Thansen's prices" },
   { id: "wc_se_strike", stakeholder: "partners", wildcard: true, title: "Logistics strike in Sweden stops the shared DC", rate: 0.03, basis: "assumption", why: "Swedish transport unions have struck before; Finland depends on one DC", effects: [{ path: "customerExperience", value: [-12, -8] }, { path: "eventDemand", value: -0.04 }], topics: ["logistics", "labour_law"], signal: "Strike notices from Swedish transport unions" },

@@ -13,7 +13,7 @@ import { blockers, packagePlan, runQuarter, unlockers } from "./step";
 import { optionsAt } from "./tree";
 import { previewDecision, type Preview } from "./preview";
 import { linkWorldViews, raisesThreat, worldViewShares, type SampleRun, type ThreatRef } from "./worldviews";
-import type { ActorDef, Basis, Category, DecisionDef, Occurrence, OptionView, Scenario, Tree, TreeNode, WorldState } from "./types";
+import type { ActorDef, Basis, Category, DecisionDef, OptionView, Scenario, Tree, TreeNode, WorldState } from "./types";
 import type { Friction, Stakeholder, StageDecision, StageInsight, StageThreat, StageView } from "./stageTypes";
 
 export const PAST_RUNS = 32;
@@ -98,7 +98,8 @@ function keyInfo(sc: Scenario, key: string): KeyInfo | null {
     const fr: Friction[] = [...(e.frictions ?? topicFrictions(sc, e.topics))];
     if (e.stakeholder === "authorities") fr.push("legal");
     if (!fr.length) fr.push("market");
-    const why = e.wildcard ? `Wild card (assumed ${Math.round(e.rate * 100)} % per quarter)${e.why ? `: ${lowerFirst(e.why)}` : ""}.` : e.source ? `Base rate from ${e.source}.` : e.rate > 0 ? `Assumed rate ${Math.round(e.rate * 100)} % per quarter.` : "Happens when more initiatives are started than the organisation can execute.";
+    // Panel text carries no likelihoods (numbers live in the Data drawer and the numeric share/severity fields).
+    const why = e.wildcard ? `Rare wild card, an assumption rather than data${e.why ? `: ${e.why}` : ""}.` : e.source ? `Base rate from ${e.source}.` : e.rate > 0 ? "Assumed base rate (judgement, not data)." : "Happens when more initiatives are started than the organisation can execute.";
     return { key, kind: "event", topics: e.topics, title: e.title, stakeholder: e.stakeholder, frictions: sortFrictions(fr), signal: e.signal, wildcard: e.wildcard, basis: e.wildcard ? "assumption" : e.basis, why };
   }
   if (kind === "tension") {
@@ -292,6 +293,26 @@ function rankCore(sc: Scenario, tree: Tree, nodeId: string): Core {
       [picked[j], picked[k]] = [e, picked[j]];
     }
   }
+  // Headline moves (scenario flag, e.g. the first store openings) are always in the top 7 when feasible: each
+  // one outside takes the slot of the lowest-ranked option that is neither a headline move nor needed for the
+  // two-non-physical rule.
+  for (const hm of picked.slice(MAX_DECISIONS).filter((r) => r.def.headlineMove)) {
+    const k = picked.indexOf(hm);
+    const top = picked.slice(0, MAX_DECISIONS);
+    const spareNonPhys = top.filter((r) => r.def.category !== "physical").length - (hm.def.category !== "physical" ? 0 : 2) > 0;
+    let j = -1;
+    for (let i = MAX_DECISIONS - 1; i >= 0; i--) {
+      const r = picked[i];
+      if (r.def.headlineMove) continue;
+      if (r.def.category !== "physical" && !spareNonPhys) continue;
+      j = i;
+      break;
+    }
+    if (j < 0) continue;
+    hm.score = Math.max(hm.score, picked[j].score);
+    [picked[j], picked[k]] = [hm, picked[j]];
+  }
+  picked.splice(0, MAX_DECISIONS, ...picked.slice(0, MAX_DECISIONS).sort((a, b) => b.score - a.score));
   // Scores must not increase down the list (weights are monotone, best first).
   for (let i = 1; i < picked.length; i++) picked[i].score = Math.min(picked[i].score, picked[i - 1].score);
   const core = { ranked: picked, groups };
@@ -343,7 +364,7 @@ function build(sc: Scenario, tree: Tree, node: TreeNode): StageView {
   // 2. Threats: what happened this quarter, what the option previews show next, and leadership blind spots.
   const cands: (StageThreat & { topics: string[]; actorId?: string })[] = [];
   const seen = new Set<string>();
-  const addOcc = (o: { key: string; share: number; impactCash: number; impactCaps: number }, ahead: boolean, src?: Occurrence) => {
+  const addOcc = (o: { key: string; share: number; impactCash: number; impactCaps: number }, ahead: boolean) => {
     if (seen.has(o.key)) return;
     const info = keyInfo(sc, o.key);
     if (!info) return;
@@ -353,7 +374,7 @@ function build(sc: Scenario, tree: Tree, node: TreeNode): StageView {
     let severity = severityOf(sc, o.impactCash, o.impactCaps, o.share, info.kind === "tension");
     if (ahead) severity *= 0.8;
     seen.add(o.key);
-    const why = src?.why ?? info.why;
+    const why = info.why;
     cands.push({
       key: o.key,
       title: info.title,
@@ -370,7 +391,7 @@ function build(sc: Scenario, tree: Tree, node: TreeNode): StageView {
       actorId: info.actorId,
     });
   };
-  for (const o of res?.occurrences ?? []) addOcc(o, false, o);
+  for (const o of res?.occurrences ?? []) addOcc(o, false);
   for (const o of previewOccurrences(sc, groups)) addOcc(o, true);
   // Blind spots: topics this step touches that the records assume are fine or do not cover.
   const touched = new Map<string, number>();
@@ -405,7 +426,7 @@ function build(sc: Scenario, tree: Tree, node: TreeNode): StageView {
   // no share, basis of the event), so every background view is concrete inside the Threats panel.
   const viewThreats: typeof cands = [];
   for (const { def, share } of shares) {
-    const prelim = [...cands.slice(0, MAX_THREATS - blindThreats.length), ...blindThreats, ...viewThreats];
+    const prelim = [...cands.slice(0, MAX_THREATS - blindThreats.length - viewThreats.length - 1), ...blindThreats, ...viewThreats];
     if (share < 0.05 || prelim.some((t) => raisesThreat(def, t))) continue;
     const evs = def.raises.filter((k) => k.startsWith("event:")).map((k) => sc.events.find((e) => `event:${e.id}` === k)).filter((e): e is NonNullable<typeof e> => Boolean(e))
       // Ruled out for good on this path (a "lacks" precondition whose flag is already set).
@@ -424,16 +445,15 @@ function build(sc: Scenario, tree: Tree, node: TreeNode): StageView {
     });
   }
   const occThreats = cands.slice(0, MAX_THREATS - blindThreats.length - viewThreats.length);
-  const threatList = [...occThreats, ...blindThreats, ...viewThreats].sort((a, b) => b.severity - a.severity || a.key.localeCompare(b.key));
+  const threatList: (StageThreat & { topics: string[] })[] = [...occThreats, ...blindThreats, ...viewThreats].sort((a, b) => b.severity - a.severity || a.key.localeCompare(b.key));
 
   // 3. World views over the past + preview runs, linked to the threats.
   const poolSize = past.length + groups.reduce((a, g) => a + g.runs.length, 0);
   const { views, byThreat } = linkWorldViews(shares, threatList);
-  const items: StageThreat[] = threatList.map((x) => {
-    const { topics: _t, ...t } = x as typeof x & { actorId?: string };
-    delete (t as { actorId?: string }).actorId;
-    return { ...t, worldViewIds: byThreat[t.key] ?? [] };
-  });
+  const items: StageThreat[] = threatList.map((t) => ({
+    key: t.key, title: t.title, kind: t.kind, stakeholder: t.stakeholder, frictions: t.frictions, share: t.share, basis: t.basis,
+    severity: t.severity, why: t.why, signal: t.signal, worldViewIds: byThreat[t.key] ?? [],
+  }));
 
   // 4. Analysis
   const groupsBlocked = new Map<string, string[]>();
@@ -449,7 +469,7 @@ function build(sc: Scenario, tree: Tree, node: TreeNode): StageView {
   const topThreat = items.find((t) => t.kind !== "blindspot");
   const headline = !parent
     ? `${ranked.length ? `${ranked.length} options are open` : "No option is open"}${blockedOpts.length ? `; ${blockedOpts.length} wait on prerequisites` : ""}.`
-    : `${short(ids.length ? ids.map(title).join(" + ") : "Waiting a quarter", 70)} — ${topThreat ? `main threat: ${short(topThreat.title, 70)}` : "no major threat this quarter"}.`;
+    : topThreat ? `Main threat after this move: ${short(topThreat.title, 90)}.` : "No major threat after this move.";
 
   // 5. Data
   const assumptions: StageView["data"]["assumptions"] = [];

@@ -119,6 +119,8 @@ export interface DecisionDef {
   load?: number;
   /** Optional extra friction tags (added to the ones derived from category, topics, requirements and actors hit). */
   frictions?: Friction[];
+  /** A headline move of the story (e.g. the first store openings): always shown in the stage carousel when feasible. */
+  headlineMove?: boolean;
 }
 
 export interface EventDef {
