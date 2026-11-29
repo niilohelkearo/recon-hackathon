@@ -174,10 +174,12 @@ export class CloudSim implements Tickable {
     this.ctx = canvas.getContext("2d");
     this.hazeWhite = this.ctx ? haze(this.ctx, "255,255,255") : null;
     this.hazeOrange = this.ctx ? haze(this.ctx, "255,107,0") : null;
-    this.mat = this.p.materialize ? 0 : 1;
+    // No 2D context (jsdom, context failure): nothing can fog in, so the label is never hidden.
+    const fogIn = this.p.materialize && this.ctx !== null;
+    this.mat = fogIn ? 0 : 1;
     this.matStart = -1;
     // The label arrives with the fog; hidden before the first paint so it never flashes.
-    if (label && this.p.materialize) label.style.opacity = "0";
+    if (label && fogIn) label.style.opacity = "0";
     this.fx = this.fy = 1;
     this.lastRectW = this.lastRectH = 0;
     this.sizeChanged = false;
@@ -202,7 +204,20 @@ export class CloudSim implements Tickable {
 
   step(env: FrameEnv): void {
     const { root, canvas, ctx } = this;
-    if (!root || !canvas || !ctx) return;
+    if (!root || !canvas) return;
+    // The label reveal runs before every drawing guard: text must never depend on the canvas being drawable.
+    if (this.mat < 1) {
+      // Wall-clock driven, so the fog-in takes 900 ms whatever the frame rate.
+      if (this.matStart < 0) this.matStart = env.now;
+      this.mat = clamp01((env.now - this.matStart) / (MATERIALIZE_S * 1000));
+      const label = this.label;
+      if (label) {
+        const done = this.mat >= 1;
+        label.style.opacity = done ? "" : String(smoothstep(this.mat));
+        label.style.transform = done || env.reducedMotion ? "" : `scale(${(0.94 + 0.06 * (1 - Math.pow(1 - this.mat, 3))).toFixed(4)})`;
+      }
+    }
+    if (!ctx) return;
     const { width, height } = this.p;
     if (!(width > 0) || !(height > 0)) return;
     const frames = env.frames;
@@ -230,17 +245,6 @@ export class CloudSim implements Tickable {
     this.dim = easeToward(this.dim, clamp01(this.p.dim), EASE, frames);
     this.acc = easeToward(this.acc, this.p.accent ? 1 : 0, EASE, frames);
     this.dens = easeToward(this.dens, clamp01(this.p.density), EASE, frames);
-    if (this.mat < 1) {
-      // Wall-clock driven, so the fog-in takes 900 ms whatever the frame rate.
-      if (this.matStart < 0) this.matStart = env.now;
-      this.mat = clamp01((env.now - this.matStart) / (MATERIALIZE_S * 1000));
-      const label = this.label;
-      if (label) {
-        const done = this.mat >= 1;
-        label.style.opacity = done ? "" : String(smoothstep(this.mat));
-        label.style.transform = done || env.reducedMotion ? "" : `scale(${(0.94 + 0.06 * (1 - Math.pow(1 - this.mat, 3))).toFixed(4)})`;
-      }
-    }
 
     // Particle population: grow/shrink by fading, never re-spawn.
     const target = particleCount(this.p.density, width, height);
