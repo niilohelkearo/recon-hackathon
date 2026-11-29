@@ -20,6 +20,10 @@ Using the bundled Thansen/Finland context and seed 42, the default decision pars
 
 The feasibility checker reports regulatory issues as warnings and the round proceeds. The Analyst currently ranks futures using predefined themes. The fictional board minutes are explicitly labelled and include a useful tension between Finland and the Swedish rollout.
 
+### A fresh exploration retains decisions from the discarded session
+
+In desktop Chrome, run the board draft, choose **New exploration → Discard**, replace the strategic question, and begin again. The new tree already contains the previous board decision and all three of its futures. The game resets, but the exploration view reloads a separate round cache from browser storage keyed by node and move. A clean board discussion should begin at its own root. Regression case: reloading preserves a session, discarding clears its paths, and returning to a parent within the same session preserves sibling paths.
+
 ## Acceptance cases for the new iteration
 
 - Start at the same board decision. Give a Finland lead authority in one branch and retain Nordic authority in another. Observe who can act next, which team carries the load, and whether a stakeholder changes behaviour. Keep both paths available when revisiting the parent.
