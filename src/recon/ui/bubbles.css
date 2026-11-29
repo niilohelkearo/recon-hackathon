@@ -114,3 +114,15 @@
 .opt-s { font-size: var(--fs-xs); color: var(--muted); }
 .bx-drawer { position: fixed; top: 0; right: 0; bottom: 0; width: 900px; overflow-y: auto; padding: 18px 22px; background: var(--bg); border-left: 1px solid var(--line-strong); }
 .bx-drawer .rc-sit { overflow: visible; padding: var(--s-3) 0; }
+
+/* ghosts: options offered at a past decision point but not chosen */
+.bt-bubble.ghost { width: 78px; height: 78px; opacity: 0.38; border-style: dashed; border-color: rgba(255, 255, 255, 0.18); background: radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.02) 60%); }
+.bt-bubble.ghost .bt-t { font-size: 10px; }
+.bt-bubble.ghost:hover { opacity: 0.85; }
+.bt-links path.ghost { stroke: rgba(138, 143, 152, 0.15); stroke-dasharray: 3 6; }
+/* the chosen path turns orange */
+.bt-bubble.path { border-color: var(--accent-line) !important; background: radial-gradient(circle at 32% 28%, rgba(255, 200, 160, 0.28), rgba(255, 106, 26, 0.1) 50%, rgba(0, 0, 0, 0.2)); box-shadow: 0 0 18px rgba(255, 106, 26, 0.18), inset -6px -8px 18px rgba(0, 0, 0, 0.35); }
+.kim { padding: 10px 12px; border-radius: 14px; background: rgba(110, 140, 255, 0.04); border: 1px solid rgba(110, 140, 255, 0.15); }
+.kim ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 6px; font-size: var(--fs-sm); color: var(--text-2); }
+.kim-k { display: inline-block; min-width: 74px; margin-right: 6px; font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+.kim .k-risk .kim-k { color: var(--red); } .kim .k-tension .kim-k { color: var(--amber); } .kim .k-blind.spot .kim-k { color: var(--red); }

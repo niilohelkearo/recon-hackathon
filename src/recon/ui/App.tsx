@@ -105,7 +105,7 @@ export function App() {
         <main className="bx-center">
           <Inspector sc={sc} node={node} onChange={() => { setChanging(node.id); setShowOptions(true); }} onCompare={() => toggleCmp(node.id)} cmpOn={cmp.includes(node.id)} />
           {error && <p className="rc-blocked bx-error">{error}</p>}
-          <BubbleTree sc={sc} tree={tree} active={node.id} onSelect={select} onPreview={(id) => { setChanging(null); setPreview(id); }} onMore={() => { setChanging(null); setShowOptions(true); }} onContinue={() => onDecide(null)} compareSel={cmp} busy={busy} />
+          <BubbleTree sc={sc} tree={tree} active={node.id} onSelect={select} onPreview={(id) => { setChanging(null); setPreview(id); }} onPreviewAt={(nid, id) => { select(nid); setPreview(id); }} onMore={() => { setChanging(null); setShowOptions(true); }} onContinue={() => onDecide(null)} compareSel={cmp} busy={busy} />
         </main>
         <aside className="bx-right">
           <AnalysisCloud sc={sc} node={node} onPreview={(id) => { setChanging(null); setPreview(id); }} />

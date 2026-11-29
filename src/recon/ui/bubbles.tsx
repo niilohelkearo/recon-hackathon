@@ -8,30 +8,8 @@ import { Basis, CATEGORY, fmt } from "./panels";
 const COL = 210; // horizontal distance between quarters
 const ROW = 118; // vertical slot per leaf
 const PAD = 90;
-const GAP = 116; // vertical spacing of the next-decision bubbles
 
 interface Pos { x: number; y: number }
-
-/** Tidy tree layout: x by depth, y by leaf order; parents centred on their children. */
-function layout(tree: Tree): { pos: Record<string, Pos>; w: number; h: number } {
-  const pos: Record<string, Pos> = {};
-  let slot = 0;
-  let maxDepth = 0;
-  const walk = (id: string, depth: number): number => {
-    const n = tree.nodes[id];
-    maxDepth = Math.max(maxDepth, depth);
-    let y: number;
-    if (!n.children.length) y = slot++ * ROW;
-    else {
-      const ys = n.children.map((c) => walk(c, depth + 1));
-      y = (ys[0] + ys[ys.length - 1]) / 2;
-    }
-    pos[id] = { x: PAD + depth * COL, y: PAD + y };
-    return y;
-  };
-  walk(tree.rootId, 0);
-  return { pos, w: PAD * 2 + (maxDepth + 1) * COL + 120, h: PAD * 2 + Math.max(1, slot) * ROW };
-}
 
 /** The 3 biggest changes vs the parent, in plain words (for the hover card). */
 function changes(sc: Scenario, tree: Tree, n: TreeNode): string[] {
@@ -54,36 +32,87 @@ function shortTitle(sc: Scenario, n: TreeNode): string {
 }
 
 // ---------------- Center: playable tree ----------------
+/** The options offered as bubbles at a node: the Analyst's suggestions first, then other feasible ones (one per category), max 4. */
+export function topOptions(node: TreeNode): OptionView[] {
+  const opts = (node.result?.options ?? []).filter((o) => o.feasible);
+  const out = opts.filter((o) => o.suggested);
+  for (const o of opts) if (out.length < 4 && !out.includes(o) && !out.some((x) => x.category === o.category)) out.push(o);
+  for (const o of opts) if (out.length < 4 && !out.includes(o)) out.push(o);
+  return out.slice(0, 4);
+}
+
+type Item =
+  | { id: string; kind: "node" }
+  | { id: string; kind: "ghost" | "next"; at: string; opt: OptionView }
+  | { id: string; kind: "more" | "cont"; at: string };
+
 export function BubbleTree(props: {
   sc: Scenario;
   tree: Tree;
   active: string;
   onSelect: (id: string) => void;
   onPreview: (id: string) => void;
+  onPreviewAt: (nodeId: string, id: string) => void;
   onMore: () => void;
   onContinue: () => void;
   compareSel: string[];
   busy: boolean;
 }) {
   const { sc, tree, active } = props;
-  const { pos, w, h } = useMemo(() => layout(tree), [tree]);
+  // Every decision point keeps its offered options: taken ones are real nodes, the others float as ghosts.
+  const { pos, items, parent, W, H } = useMemo(() => {
+    const items: Record<string, Item> = {};
+    const parent: Record<string, string> = {};
+    const kids = (id: string): string[] => {
+      const n = tree.nodes[id];
+      const out: string[] = [];
+      const taken = new Set<string>();
+      if (n.children.length || id === active) {
+        for (const o of topOptions(n)) {
+          const real = n.children.find((c) => tree.nodes[c].decisionId === o.id && tree.nodes[c].kind === "decision");
+          if (real) { out.push(real); taken.add(real); continue; }
+          const vid = `${id === active ? "n" : "g"}:${id}:${o.id}`;
+          items[vid] = { id: vid, kind: id === active ? "next" : "ghost", at: id, opt: o };
+          out.push(vid);
+        }
+      }
+      for (const c of n.children) if (!taken.has(c)) out.push(c);
+      if (id === active) {
+        for (const k of ["more", "cont"] as const) {
+          const vid = `${k}:${id}`;
+          items[vid] = { id: vid, kind: k, at: id };
+          out.push(vid);
+        }
+      }
+      out.forEach((c) => (parent[c] = id));
+      return out;
+    };
+    const pos: Record<string, Pos> = {};
+    let slot = 0;
+    let maxDepth = 0;
+    const walk = (id: string, depth: number): number => {
+      if (!items[id]) items[id] = { id, kind: "node" };
+      maxDepth = Math.max(maxDepth, depth);
+      const ch = items[id].kind === "node" ? kids(id) : [];
+      let y: number;
+      if (!ch.length) {
+        y = slot;
+        slot += items[id].kind === "ghost" ? ROW * 0.72 : ROW;
+      }
+      else {
+        const ys = ch.map((c) => walk(c, depth + 1));
+        y = (ys[0] + ys[ys.length - 1]) / 2;
+      }
+      pos[id] = { x: PAD + depth * COL, y: PAD + y };
+      return y;
+    };
+    walk(tree.rootId, 0);
+    return { pos, items, parent, W: PAD * 2 + (maxDepth + 1) * COL + 120, H: PAD * 2 + Math.max(ROW, slot) };
+  }, [tree, active]);
   const onPath = new Set(pathTo(tree, active).map((n) => n.id));
   const [hover, setHover] = useState<string | null>(null);
   const box = useRef<HTMLDivElement>(null);
-  const node = tree.nodes[active];
-  const suggested = (node.result?.options ?? []).filter((o) => o.suggested && o.feasible).slice(0, 3);
-  // "Next" bubbles sit one column to the right of the active node, below any children it already has.
-  const a = pos[active];
-  const childYs = node.children.map((c) => pos[c].y);
-  const startY = childYs.length ? Math.max(...childYs) + ROW : a.y - ((suggested.length + 1) * GAP) / 2;
-  const raw = [...suggested.map((o) => ({ kind: "opt" as const, o })), { kind: "more" as const }, { kind: "cont" as const }].map((x, i) => ({ ...x, x: a.x + COL + 20, y: startY + i * GAP }));
-  // Shift everything down if the next bubbles would start above the canvas.
-  const shift = Math.max(0, PAD - Math.min(...raw.map((n) => n.y)));
-  const P = (id: string): Pos => ({ x: pos[id].x, y: pos[id].y + shift });
-  const next = raw.map((n) => ({ ...n, y: n.y + shift }));
-  const A = P(active);
-  const H = Math.max(h + shift, ...next.map((n) => n.y + 80));
-  const W = Math.max(w, a.x + COL + 160);
+  const A = pos[active];
 
   useLayoutEffect(() => {
     const el = box.current;
@@ -92,53 +121,62 @@ export function BubbleTree(props: {
   }, [active, A.x, A.y]);
 
   const link = (p: Pos, q: Pos) => `M${p.x},${p.y} C${(p.x + q.x) / 2},${p.y} ${(p.x + q.x) / 2},${q.y} ${q.x},${q.y}`;
-  const hn = hover ? tree.nodes[hover] : null;
+  const hn = hover && tree.nodes[hover] ? tree.nodes[hover] : null;
+  const all = Object.values(items);
   return (
     <div className="bt-wrap" ref={box}>
       <div className="bt-canvas" style={{ width: W, height: H }}>
         <svg className="bt-links" width={W} height={H}>
-          {Object.values(tree.nodes).filter((n) => n.parentId).map((n) => (
-            <path key={n.id} d={link(P(n.parentId!), P(n.id))} className={onPath.has(n.id) ? "on" : ""} />
+          {all.filter((it) => parent[it.id]).map((it) => (
+            <path key={it.id} d={link(pos[parent[it.id]], pos[it.id])} className={it.kind === "node" ? (onPath.has(it.id) ? "on" : "") : it.kind === "ghost" ? "ghost" : "next"} />
           ))}
-          {next.map((x, i) => <path key={`n${i}`} d={link(A, x)} className="next" />)}
         </svg>
-        {Object.values(tree.nodes).map((n, i) => {
-          const p = P(n.id);
-          const d = n.decisionId ? sc.decisions.find((x) => x.id === n.decisionId) : null;
-          const cls = n.id === active ? "active" : onPath.has(n.id) ? "path" : "explored";
-          const tens = n.state.tensions.length;
-          return (
-            <button
-              key={n.id}
-              className={`bt-bubble ${cls} k-${n.kind} ${d ? `c-${d.category}` : ""} ${props.compareSel.includes(n.id) ? "cmp" : ""}`}
-              style={{ left: p.x, top: p.y, animationDelay: `${(i % 7) * -0.9}s` }}
-              onClick={() => props.onSelect(n.id)}
-              onMouseEnter={() => setHover(n.id)}
-              onMouseLeave={() => setHover(null)}
-            >
-              <span className="bt-t">{shortTitle(sc, n)}</span>
-              {tens > 0 && <span className="bt-badge" title="Internal tension">{tens}</span>}
-            </button>
-          );
-        })}
-        {next.map((x, i) =>
-          x.kind === "opt" ? (
-            <button key={`x${i}`} className={`bt-bubble next c-${x.o.category}`} style={{ left: x.x, top: x.y, animationDelay: `${i * -1.3}s` }} onClick={() => props.onPreview(x.o.id)} title={x.o.reason}>
-              <span className="bt-q">Suggested</span>
-              <span className="bt-t">{x.o.title}</span>
-            </button>
-          ) : x.kind === "more" ? (
-            <button key="more" className="bt-bubble next more" style={{ left: x.x, top: x.y }} onClick={props.onMore}>
+        {all.map((it, i) => {
+          const p = pos[it.id];
+          if (it.kind === "node") {
+            const n = tree.nodes[it.id];
+            const d = n.decisionId ? sc.decisions.find((x) => x.id === n.decisionId) : null;
+            const cls = n.id === active ? "active" : onPath.has(n.id) ? "path" : "explored";
+            const tens = n.state.tensions.length;
+            return (
+              <button
+                key={it.id}
+                className={`bt-bubble ${cls} k-${n.kind} ${d ? `c-${d.category}` : ""} ${props.compareSel.includes(n.id) ? "cmp" : ""}`}
+                style={{ left: p.x, top: p.y, animationDelay: `${(i % 7) * -0.9}s` }}
+                onClick={() => props.onSelect(n.id)}
+                onMouseEnter={() => setHover(n.id)}
+                onMouseLeave={() => setHover(null)}
+              >
+                <span className="bt-t">{shortTitle(sc, n)}</span>
+                {tens > 0 && <span className="bt-badge" title="Internal tension">{tens}</span>}
+              </button>
+            );
+          }
+          if (it.kind === "ghost" || it.kind === "next")
+            return (
+              <button
+                key={it.id}
+                className={`bt-bubble ${it.kind} c-${it.opt.category}`}
+                style={{ left: p.x, top: p.y, animationDelay: `${(i % 5) * -1.3}s` }}
+                onClick={() => (it.kind === "next" ? props.onPreview(it.opt.id) : props.onPreviewAt(it.at, it.opt.id))}
+                title={it.kind === "ghost" ? "Not chosen here: click to try it" : it.opt.reason ?? it.opt.summary}
+              >
+                {it.opt.suggested && it.kind === "next" && <span className="bt-q">Suggested</span>}
+                <span className="bt-t">{it.opt.title}</span>
+              </button>
+            );
+          return it.kind === "more" ? (
+            <button key={it.id} className="bt-bubble next more" style={{ left: p.x, top: p.y }} onClick={props.onMore}>
               <span className="bt-t">All options…</span>
             </button>
           ) : (
-            <button key="cont" className="bt-bubble next cont" style={{ left: x.x, top: x.y }} onClick={props.onContinue} disabled={props.busy}>
+            <button key={it.id} className="bt-bubble next cont" style={{ left: p.x, top: p.y }} onClick={props.onContinue} disabled={props.busy}>
               <span className="bt-t">{props.busy ? "Simulating…" : "Wait and see"}</span>
             </button>
-          ),
-        )}
+          );
+        })}
         {hn && (
-          <div className="bt-hover" style={{ left: P(hn.id).x + 70, top: P(hn.id).y - 30 }}>
+          <div className="bt-hover" style={{ left: pos[hn.id].x + 70, top: pos[hn.id].y - 30 }}>
             {hn.kind === "root" && <div className="bt-hover-q">Starting point</div>}
             <b>{shortTitle(sc, hn)}</b>
             {hn.result?.headline && hn.kind !== "root" && <p>{hn.result.headline.split(" → ")[1] ?? hn.result.headline}</p>}
@@ -183,6 +221,24 @@ export function ThreatsCloud({ node, onStress }: { node: TreeNode; onStress: (ke
 }
 
 // ---------------- Right: AI analysis cloud + Ask AI ----------------
+/** Always-on briefing for the current situation: risks, tensions, what lands next, assumptions, weak capabilities, blind spots. */
+function keepInMind(sc: Scenario, node: TreeNode): { kind: string; text: string }[] {
+  const out: { kind: string; text: string }[] = [];
+  const name = (id: string) => sc.actors.find((a) => a.id === id)?.name ?? id;
+  const risks = (node.result?.occurrences ?? []).filter((o) => o.impactCash < -0.05 || o.impactCaps < -0.5).sort((a, b) => b.share - a.share).slice(0, 2);
+  for (const o of risks) out.push({ kind: "risk", text: `${o.title} (${Math.round(o.share * 100)} % of runs, ${o.basis}).` });
+  for (const t of node.state.tensions) out.push({ kind: "tension", text: `${name(t.a)} and ${name(t.b)} pull in different directions; it costs alignment and decision speed until resolved.` });
+  for (const p of node.state.pending.filter((x) => x.note).slice(0, 2)) out.push({ kind: "coming", text: `${p.note} — takes effect in ${p.due - node.state.quarter} quarter(s).` });
+  const d = node.decisionId ? sc.decisions.find((x) => x.id === node.decisionId) : null;
+  for (const a of d?.assumptions ?? []) out.push({ kind: "assumption", text: a.text });
+  const weak = sc.vars.filter((v) => v.group === "capabilities" && (node.state.v[v.id] ?? 0) < 35).sort((a, b) => (node.state.v[a.id] ?? 0) - (node.state.v[b.id] ?? 0)).slice(0, 2);
+  for (const v of weak) out.push({ kind: "weak spot", text: `${v.label} is low (${Math.round(node.state.v[v.id] ?? 0)}/100): ${v.hint ?? ""}.` });
+  const bs = blindSpots(sc, node).underexplored.filter((x) => x.relevant).slice(0, 2);
+  if (bs.length) out.push({ kind: "blind spot", text: `Not in your records but relevant here: ${bs.map((x) => x.label.toLowerCase()).join(", ")}.` });
+  const ebit = node.state.v.ebitQ ?? 0;
+  if (!out.length) out.push({ kind: "status", text: `Quarterly result ${ebit >= 0 ? "+" : "−"}${Math.abs(ebit).toFixed(2)} M€; no material risk or tension in this situation.` });
+  return out.slice(0, 6);
+}
 export function AnalysisCloud({ sc, node, onPreview }: { sc: Scenario; node: TreeNode; onPreview: (id: string) => void }) {
   const r = node.result;
   const b = useMemo(() => blindSpots(sc, node), [sc, node]);
@@ -205,6 +261,10 @@ export function AnalysisCloud({ sc, node, onPreview }: { sc: Scenario; node: Tre
             {f.addressedBy.length > 0 && <div className="rc-addr">{f.addressedBy.map((id) => <button key={id} className="rc-chip" onClick={() => onPreview(id)}>{title(id)}</button>)}</div>}
           </article>
         ))}
+        <div className="kim">
+          <div className="bs-h">Keep in mind now</div>
+          <ul>{keepInMind(sc, node).map((k, i) => <li key={i} className={`k-${k.kind}`}><span className="kim-k">{k.kind}</span>{k.text}</li>)}</ul>
+        </div>
         <div className="bs">
           <div className="bs-h">What leadership may be missing</div>
           <p className="rc-small rc-muted">Bright = touched by this situation.</p>
