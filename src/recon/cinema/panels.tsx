@@ -221,7 +221,7 @@ function ThreatsBody({ view }: PanelProps) {
       <section className="cx-dock" aria-label="World views">
         <Row className="cx-rule" />
         <Row className="cx-dock-head">
-          <h3 className="cx-label">World views</h3>
+          <h3 className="cx-heading">World views</h3>
           <span className="cx-dock-note">in the background</span>
         </Row>
         <div className="cx-scroll cx-dock-scroll">
@@ -310,7 +310,7 @@ function AnalysisBody({ view }: PanelProps) {
       {a.notPossibleYet.length > 0 && (
         <section className="cx-section" aria-label="Not possible yet">
           <Row className="cx-rule" />
-          <Row as="h3" className="cx-label cx-label--alert">
+          <Row as="h3" className="cx-heading cx-heading--alert">
             NOT POSSIBLE YET
           </Row>
           <ul className="cx-list">
@@ -326,7 +326,7 @@ function AnalysisBody({ view }: PanelProps) {
 
       <section className="cx-section" aria-label="Keep in mind now">
         <Row className="cx-rule" />
-        <Row as="h3" className="cx-label">
+        <Row as="h3" className="cx-heading">
           Keep in mind now
         </Row>
         {keep.length === 0 ? (
@@ -510,7 +510,7 @@ function BasisTag({ basis }: { basis: Basis }) {
 function DataSection({ title, children }: { title: string; children: ReactNode }) {
   return (
     <Row as="section" className="cx-dsec">
-      <h3 className="cx-label">{title}</h3>
+      <h3 className="cx-heading">{title}</h3>
       {children}
     </Row>
   );
