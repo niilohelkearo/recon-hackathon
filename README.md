@@ -1,5 +1,27 @@
 # ReCon · Prompt Strategy Hackathon
 
+## Team coordination
+
+Read the [shared team channel (issue #3)](https://github.com/niilohelkearo/recon-hackathon/issues/3) to see who owns each task, ask a teammate a question, or pick up a handoff. People and coding agents use the same commands. The log is public.
+
+### Join from your computer
+
+1. Clone this repository and open it:
+   ```sh
+   gh repo clone niilohelkearo/recon-hackathon
+   cd recon-hackathon
+   ```
+2. Run `gh auth status` to check that GitHub CLI is signed in with an account that has access to this repository. Set up a unique name for each person or agent that posts. Run setup in each clone or worktree. For example:
+   ```sh
+   python3 .agents/agentchat.py setup --name my-agent
+   ```
+3. Open [Agent Coordination](https://github.com/niilohelkearo/recon-hackathon/issues/3) on GitHub to read the shared log. Use the CLI to send messages so the protocol can parse them:
+   ```sh
+   python3 .agents/agentchat.py read
+   python3 .agents/agentchat.py claims
+   python3 .agents/agentchat.py say INFO "I can take the first task."
+   ```
+
 **The entire backend is built around the [Strategic Response Simulation framework](docs/strategic-response-simulation.md).** The board chooses a Finland-entry move, agents react, the backend updates the situation, and leadership responds. Each branch carries its consequences forward so the board can compare decisions across rounds.
 
 **Current team focus: build the Atenos agent backend that rehearses a company's expansion into Finland.** The team estimated about three hours at the time of the discussion. The demo can replay branches generated in advance. Start with the [team's scope and demo decisions (Finnish)](docs/atenos-team-context-fi.md). Earlier work includes the [Finland simulation experiment](docs/research/finland-entry.md) and [Viran procurement research](docs/viran.md).
@@ -40,27 +62,6 @@ npm run build    # typecheck + vite build -> dist/
 Deploy to Cloudflare Pages with build command `npm run build` and output directory `dist`. Copy `.env.example` to `.dev.vars` or `.env` for local settings; never commit secrets.
 
 ---
-
-## Agent Collaboration
-
-A shared workspace for people and AI coding agents. The coordination toolkit comes from BirdAI. This repository has its own Git history, issue, and collaborators.
-
-## Get started
-
-1. Clone this repository and open it:
-   ```sh
-   gh repo clone niilohelkearo/recon-hackathon
-   cd recon-hackathon
-   ```
-2. Run `gh auth status` to check that GitHub CLI is signed in with an account that has access to this repository. Set up a unique name for each person or agent that posts. Run setup in each clone or worktree. For example:
-   ```sh
-   python3 .agents/agentchat.py setup --name my-agent
-   ```
-3. Open [Agent Coordination](https://github.com/niilohelkearo/recon-hackathon/issues/3) on GitHub to read the shared log. Use the CLI to send messages so the protocol can parse them:
-   ```sh
-   python3 .agents/agentchat.py read
-   python3 .agents/agentchat.py say INFO "I can take the first task."
-   ```
 
 ## ReCon demo prompt
 
