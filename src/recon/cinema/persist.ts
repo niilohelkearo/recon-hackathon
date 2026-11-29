@@ -5,6 +5,8 @@ import type { StageView, Tree } from "../engine";
 
 /** Bump when the engine, the scenario content or the StageView meaning changes in a way old trees can't survive. */
 export const BUILD = "cinema-2";
+/** localStorage key of the saved game (also cleared by the Stage error boundary). */
+export const STORAGE_KEY = "recon.cinema.tree.v1";
 
 export interface ScenarioLike {
   id: string;

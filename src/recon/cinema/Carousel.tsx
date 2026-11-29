@@ -133,7 +133,12 @@ export function StageCloud({ entity: e, layout, front, locked, onPick, onCommit 
   const look = cloudLook(e.role, e.kind, e.weight, layout, front && !locked && !e.gone);
   const onRing = e.role === "ring" && !e.gone;
   const ownActive = e.kind === "own" && onRing && front && !locked;
-  const click = !onRing || locked || ownActive ? undefined : front ? () => onCommit(e) : () => onPick(e.ringIndex);
+  // A pointer click must not leave focus on the cloud (tabIndex 0): the next Enter belongs to the front option.
+  // The keyboard path calls with no event, so keyboard users keep their focus.
+  const blurOnPointer = (ev?: MouseEvent<HTMLElement>) => {
+    if (ev && ev.detail > 0) ev.currentTarget.blur();
+  };
+  const click = !onRing || locked || ownActive ? undefined : front ? (ev?: MouseEvent<HTMLElement>) => { blurOnPointer(ev); onCommit(e); } : (ev?: MouseEvent<HTMLElement>) => { blurOnPointer(ev); onPick(e.ringIndex); };
 
   return (
     <motion.div className="cx-ent" data-role={e.role} data-kind={e.kind} data-front={(onRing && front) || undefined} data-gone={e.gone || undefined} data-live={click ? true : undefined} style={{ x, y, scale, opacity, zIndex }}>
