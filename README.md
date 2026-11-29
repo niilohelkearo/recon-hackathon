@@ -1,5 +1,11 @@
 # ReCon · Prompt Strategy Hackathon
 
+## Finland entry simulator
+
+Run a board decision, inspect its stakeholder and financial consequences, then return to an earlier quarter to try another path. The desktop app runs entirely in the browser. The demo uses public Finnish market evidence and fictional internal leadership records.
+
+Run `npm ci` and `npm run dev` to open the app locally. For a command-line rehearsal run `npm run sim -- fi_branch hire_cm decision_rights`. [Architecture and limitations](docs/recon-core/ARCHITECTURE.md)
+
 ## Team coordination
 
 Read the [shared team channel (issue #3)](https://github.com/niilohelkearo/recon-hackathon/issues/3) to see who owns each task, ask a teammate a question, or pick up a handoff. People and coding agents use the same commands. The log is public.
