@@ -32,4 +32,13 @@ In desktop Chrome, run the board draft, choose **New exploration → Discard**, 
 - Hold the world and decision fixed while varying the documentary record. The Analyst may change the priority of its findings. The simulation of the world must remain unchanged. Missing records indicate uncertainty about coverage.
 - Complete consecutive decisions, revisit a parent and compare alternatives on a desktop with no live model calls. Verify the same engine transition through user-facing and programmatic entry points. Attribute observed facts, fictional internal records and model-derived judgements separately.
 
-This checkpoint contains the baseline audit. Product implementation begins when the other agent hands over its current work.
+## Night engine checkpoint at 98fe7f6
+
+The incoming engine already executes staffing, language, governance and commercial decisions against stakeholder incentives. The 17 core tests passed locally, as did type checking and the four-step CLI path through branch registration, hiring, pilot stores and a subsequent quarter. The author's handoff still marks the desktop UI as in progress.
+
+Two reproducible issues to check against the final handoff:
+
+1. From seed `paired`, take `fi_branch` twice as siblings from the same root. On each branch take `hire_cm → pilot_stores → continue`. The two identical strategies diverge in decision speed after hiring and in cash and revenue later. The next quarter's random draws use the node's insertion ID, so exploring an unrelated sibling can change an otherwise identical comparison.
+2. The scenario describes local incorporation or branch registration as a legal requirement for hiring and labels grouped organisational prerequisites as empirical. The Finnish Tax Administration explicitly describes foreign employers with Finnish employees and no permanent establishment. A board policy to hire through a Finnish operation can still be a binding condition inside the scenario. Label its origin. PRH describes a branch as part of the foreign organisation. [Vero guidance](https://vero.fi/en/businesses-and-corporations/business-operations/foreign-business-in-finland/obligations_of_a_foreign_employe/) · [PRH branch definition](https://prh.fi/en/companiesandorganisations/yrityksen_perustaminen/sivuliikkeen_perustaminen.html)
+
+Product implementation begins when the other agent hands over its current work.
