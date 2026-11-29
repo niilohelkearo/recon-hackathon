@@ -1,12 +1,14 @@
 // TEMPORARY harness for Task 4 (side panels + Data drawer). Not part of the product bundle.
 // Dev server: /src/recon/cinema/panels-demo.html?step=1&drawer=1&expand=1&ask=What+is+the+biggest+risk%3F&next=1&empty=1
-import { StrictMode, useEffect, useState } from "react";
+import { StrictMode, useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "@fontsource/inter-tight/latin-400.css";
 import "@fontsource/inter-tight/latin-500.css";
 import "@fontsource/inter-tight/latin-600.css";
 import "@fontsource/jetbrains-mono/latin-400.css";
+import { decide, newTree, stageView } from "../engine";
 import type { StageView } from "../engine/stageTypes";
+import { thansenFinland as sc } from "../scenarios/thansen-finland";
 import { mockStage } from "./mockStage";
 import { AnalysisPanel, DataDrawer, ThreatsPanel } from "./panels";
 
@@ -17,7 +19,22 @@ const OFFERED = [
   { id: "fi_service", title: "Build Finnish-language customer service" },
 ];
 
+// ?real=1: the engine's own stageView (whatever Task 1 has landed) instead of the mock, deciding the first option each step.
+function realStage(step: number): StageView {
+  let tree = newTree(sc, "demo");
+  let nodeId = tree.rootId;
+  for (let i = 0; i < step; i++) {
+    const first = stageView(sc, tree, nodeId).decisions[0];
+    if (!first) break;
+    const r = decide(sc, tree, nodeId, first.id);
+    tree = r.tree;
+    nodeId = r.id;
+  }
+  return stageView(sc, tree, nodeId);
+}
+
 function stage(step: number): StageView {
+  if (q.get("real") === "1") return realStage(step);
   const v = mockStage(step, step === 0 ? null : OFFERED[(step - 1) % OFFERED.length], OFFERED);
   if (q.get("empty") !== "1") return v;
   return {
@@ -38,7 +55,7 @@ function typeInto(el: HTMLTextAreaElement, value: string) {
 function Demo() {
   const [step, setStep] = useState(Number(q.get("step") ?? 1));
   const [drawer, setDrawer] = useState(q.get("drawer") === "1");
-  const view = stage(step);
+  const view = useMemo(() => stage(step), [step]);
 
   useEffect(() => {
     const timers: number[] = [];

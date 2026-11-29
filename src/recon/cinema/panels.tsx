@@ -44,7 +44,7 @@ function translate3d({ x, y }: TransformValues): string {
   return `translate3d(${unit(x)}, ${unit(y)}, 0)`;
 }
 
-function Row({ as = "div", className, children }: { as?: "div" | "li" | "section" | "p" | "h3"; className?: string; children: ReactNode }) {
+function Row({ as = "div", className, children }: { as?: "div" | "li" | "section" | "p" | "h3"; className?: string; children?: ReactNode }) {
   const Tag = motion[as];
   return (
     <Tag className={className} variants={ROW} transformTemplate={translate3d}>
@@ -54,6 +54,14 @@ function Row({ as = "div", className, children }: { as?: "div" | "li" | "section
 }
 
 /* ───────────────────────────── small parts ───────────────────────────── */
+
+/**
+ * Keys pressed inside a panel or the drawer stay there: the stage listens for ←/→/Enter on the window
+ * to turn the carousel and commit a decision, and typing a question must never do that.
+ */
+function keepKeys(e: KeyboardEvent<HTMLElement>) {
+  if (e.key !== "Escape" && e.key !== "Tab") e.stopPropagation();
+}
 
 const cls = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(" ");
 
@@ -211,6 +219,7 @@ function ThreatsBody({ view }: PanelProps) {
 
       {/* World views: embedded in the panel, always in sight, never a choice (no buttons, no selection). */}
       <section className="cx-dock" aria-label="World views">
+        <Row className="cx-rule" />
         <Row className="cx-dock-head">
           <h3 className="cx-label">World views</h3>
           <span className="cx-dock-note">in the background</span>
@@ -259,7 +268,7 @@ function ThreatsBody({ view }: PanelProps) {
 export function ThreatsPanel({ view }: PanelProps) {
   return (
     <MotionConfig reducedMotion="user">
-      <aside className="cx-panel cx-left" aria-label="Threats">
+      <aside className="cx-panel cx-left" aria-label="Threats" onKeyDown={keepKeys}>
         <PanelHead title="Threats" meta={view.quarterLabel} metaKey={view.nodeId} />
         <div className="cx-panel-body">
           <AnimatePresence mode="wait">
@@ -300,6 +309,7 @@ function AnalysisBody({ view }: PanelProps) {
 
       {a.notPossibleYet.length > 0 && (
         <section className="cx-section" aria-label="Not possible yet">
+          <Row className="cx-rule" />
           <Row as="h3" className="cx-label cx-label--alert">
             NOT POSSIBLE YET
           </Row>
@@ -315,6 +325,7 @@ function AnalysisBody({ view }: PanelProps) {
       )}
 
       <section className="cx-section" aria-label="Keep in mind now">
+        <Row className="cx-rule" />
         <Row as="h3" className="cx-label">
           Keep in mind now
         </Row>
@@ -456,7 +467,7 @@ function AskBox({ view }: PanelProps) {
 export function AnalysisPanel({ view }: PanelProps) {
   return (
     <MotionConfig reducedMotion="user">
-      <aside className="cx-panel cx-right" aria-label="AI analysis">
+      <aside className="cx-panel cx-right" aria-label="AI analysis" onKeyDown={keepKeys}>
         <PanelHead title="AI analysis" meta={view.company} metaKey="" />
         <div className="cx-panel-body">
           <AnimatePresence mode="wait">
@@ -526,121 +537,122 @@ function DrawerBody({ view }: PanelProps) {
           No background data for this step yet.
         </Row>
       ) : (
-        <div className="cx-drawer-cols">
-          {view.decisions.length > 0 && (
-            <DataSection title="Options and how likely each lands as intended">
-              <ul className="cx-list">
-                {view.decisions.map((o) => (
-                  <li key={o.id} className="cx-opt">
-                    <p className="cx-opt-title">{o.title}</p>
-                    <div className="cx-opt-meter">
-                      <span className="cx-meter" aria-hidden="true">
-                        <motion.span className="cx-meter-fill" initial={{ scaleX: 0 }} animate={{ scaleX: Math.max(0, Math.min(1, o.realisation)) }} transition={{ ...SPRING_SOFT, delay: 0.3 }} />
-                      </span>
-                      <span className="cx-num">{Math.round(o.realisation * 100)}%</span>
-                      <BasisTag basis={o.basis} />
-                    </div>
-                    {o.frictions.length > 0 && <p className="cx-opt-fr">Runs into {o.frictions.map((f) => FRICTION_LABEL[f]).join(", ")}</p>}
-                  </li>
-                ))}
-              </ul>
-            </DataSection>
-          )}
-
-          {d.numbers.length > 0 && (
-            <DataSection title="Headline numbers">
-              <ul className="cx-list">
-                {d.numbers.map((n) => (
-                  <li key={n.label} className="cx-figure">
-                    <span className="cx-figure-label">{n.label}</span>
-                    <span className="cx-figure-value cx-num">{n.value}</span>
-                    <span className="cx-figure-range">
-                      {n.p10 !== undefined && n.p90 !== undefined ? (
-                        <>
-                          p10–p90 <span className="cx-num">{n.p10} – {n.p90}</span>
-                        </>
-                      ) : (
-                        "No spread across runs"
-                      )}
-                    </span>
-                    <BasisTag basis={n.basis} />
-                  </li>
-                ))}
-              </ul>
-            </DataSection>
-          )}
-
-          {d.reasoning.length > 0 && (
-            <DataSection title="Reasoning chain">
-              <ol className="cx-chain">
-                {d.reasoning.map((r, i) => (
-                  <li key={i}>{r}</li>
-                ))}
-              </ol>
-            </DataSection>
-          )}
-
-          {d.stakeholderEffects.length > 0 && (
-            <DataSection title="Stakeholder effects">
-              <ul className="cx-list">
-                {d.stakeholderEffects.map((s, i) => (
-                  <li key={i} className="cx-effect">
-                    <Direction d={s.direction} />
-                    <div>
-                      <p className="cx-effect-who">
-                        {s.who} <span className="cx-effect-group">{STAKEHOLDER_LABEL[s.stakeholder]}</span>
-                      </p>
-                      <p className="cx-effect-what">{s.effect}</p>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </DataSection>
-          )}
-
-          {d.assumptions.length > 0 && (
-            <DataSection title="Assumptions">
-              <ul className="cx-list">
-                {d.assumptions.map((a, i) => (
-                  <li key={i} className="cx-assume">
-                    <div>
-                      <p className="cx-assume-text">{a.text}</p>
-                      {decisionTitle(a.decisionId) && <p className="cx-assume-for">Behind: {decisionTitle(a.decisionId)}</p>}
-                    </div>
-                    <BasisTag basis={a.basis} />
-                  </li>
-                ))}
-              </ul>
-            </DataSection>
-          )}
-
-          {d.sources.length > 0 && (
-            <DataSection title="Sources">
-              <ul className="cx-list">
-                {d.sources.map((s) => {
-                  const link = sourceLink(s.source);
-                  return (
-                    <li key={s.id} className="cx-source">
-                      <p className="cx-source-label">{s.label}</p>
-                      <p className="cx-source-value">{s.value}</p>
-                      <p className="cx-source-meta">
-                        <span>{SOURCE_KIND[s.kind] ?? s.kind}</span>
-                        {s.asOf && <span>as of {s.asOf}</span>}
-                        {link &&
-                          (link.href ? (
-                            <a href={link.href} target="_blank" rel="noreferrer noopener">
-                              {link.text}
-                            </a>
-                          ) : (
-                            <span>{link.text}</span>
-                          ))}
-                      </p>
+        <div className={cls("cx-drawer-grid", view.decisions.length === 0 && "cx-drawer-grid--two")}>
+          <div className="cx-dcol cx-dcol--a">
+            {view.decisions.length > 0 && (
+              <DataSection title="Options and how likely each lands as intended">
+                <ul className="cx-list">
+                  {view.decisions.map((o) => (
+                    <li key={o.id} className="cx-opt">
+                      <p className="cx-opt-title">{o.title}</p>
+                      <div className="cx-opt-meter">
+                        <span className="cx-meter" aria-hidden="true">
+                          <motion.span className="cx-meter-fill" initial={{ scaleX: 0 }} animate={{ scaleX: Math.max(0, Math.min(1, o.realisation)) }} transition={{ ...SPRING_SOFT, delay: 0.3 }} />
+                        </span>
+                        <span className="cx-num">{Math.round(o.realisation * 100)}%</span>
+                        <BasisTag basis={o.basis} />
+                      </div>
+                      {o.frictions.length > 0 && <p className="cx-opt-fr">Runs into {o.frictions.map((f) => FRICTION_LABEL[f]).join(", ")}</p>}
                     </li>
-                  );
-                })}
-              </ul>
-            </DataSection>
-          )}
+                  ))}
+                </ul>
+              </DataSection>
+            )}
+          </div>
+          <div className="cx-dcol cx-dcol--b">
+            {d.numbers.length > 0 && (
+              <DataSection title="Headline numbers">
+                <ul className="cx-list">
+                  {d.numbers.map((n) => (
+                    <li key={n.label} className="cx-figure">
+                      <span className="cx-figure-label">{n.label}</span>
+                      <span className="cx-figure-value cx-num">{n.value}</span>
+                      <span className="cx-figure-range">
+                        {n.p10 !== undefined && n.p90 !== undefined ? (
+                          <>
+                            p10–p90 <span className="cx-num">{n.p10} – {n.p90}</span>
+                          </>
+                        ) : (
+                          "No spread across runs"
+                        )}
+                      </span>
+                      <BasisTag basis={n.basis} />
+                    </li>
+                  ))}
+                </ul>
+              </DataSection>
+            )}
+            {d.reasoning.length > 0 && (
+              <DataSection title="Reasoning chain">
+                <ol className="cx-chain">
+                  {d.reasoning.map((r, i) => (
+                    <li key={i}>{r}</li>
+                  ))}
+                </ol>
+              </DataSection>
+            )}
+          </div>
+          <div className="cx-dcol cx-dcol--c">
+            {d.stakeholderEffects.length > 0 && (
+              <DataSection title="Stakeholder effects">
+                <ul className="cx-list">
+                  {d.stakeholderEffects.map((s, i) => (
+                    <li key={i} className="cx-effect">
+                      <Direction d={s.direction} />
+                      <div>
+                        <p className="cx-effect-who">
+                          {s.who} <span className="cx-effect-group">{STAKEHOLDER_LABEL[s.stakeholder]}</span>
+                        </p>
+                        <p className="cx-effect-what">{s.effect}</p>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </DataSection>
+            )}
+            {d.assumptions.length > 0 && (
+              <DataSection title="Assumptions">
+                <ul className="cx-list">
+                  {d.assumptions.map((a, i) => (
+                    <li key={i} className="cx-assume">
+                      <div>
+                        <p className="cx-assume-text">{a.text}</p>
+                        {decisionTitle(a.decisionId) && <p className="cx-assume-for">Behind: {decisionTitle(a.decisionId)}</p>}
+                      </div>
+                      <BasisTag basis={a.basis} />
+                    </li>
+                  ))}
+                </ul>
+              </DataSection>
+            )}
+            {d.sources.length > 0 && (
+              <DataSection title="Sources">
+                <ul className="cx-list">
+                  {d.sources.map((s) => {
+                    const link = sourceLink(s.source);
+                    return (
+                      <li key={s.id} className="cx-source">
+                        <p className="cx-source-label">{s.label}</p>
+                        <p className="cx-source-value">{s.value}</p>
+                        <p className="cx-source-meta">
+                          <span>{SOURCE_KIND[s.kind] ?? s.kind}</span>
+                          {s.asOf && <span>as of {s.asOf}</span>}
+                          {link &&
+                            (link.href ? (
+                              <a href={link.href} target="_blank" rel="noreferrer noopener">
+                                {link.text}
+                              </a>
+                            ) : (
+                              <span>{link.text}</span>
+                            ))}
+                        </p>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </DataSection>
+            )}
+          </div>
         </div>
       )}
     </motion.div>
@@ -682,6 +694,7 @@ export function DataDrawer({ view, open, onClose }: DataDrawerProps) {
             className="cx-drawer"
             role="dialog"
             aria-label="Data"
+            onKeyDown={keepKeys}
             initial={{ y: "100%" }}
             animate={{ y: "0%" }}
             exit={{ y: "100%", transition: { type: "spring", stiffness: 300, damping: 36 } }}

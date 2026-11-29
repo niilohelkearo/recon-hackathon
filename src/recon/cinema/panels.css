@@ -68,11 +68,18 @@
   overflow: hidden;
 }
 
-.cx-left {
+/* doubled class: the frame is owned here, whatever the stage stylesheet says about .cx-panel */
+.cx-panel.cx-panel {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.cx-panel.cx-left {
   border-right: 1px solid var(--cx-line);
 }
 
-.cx-right {
+.cx-panel.cx-right {
   border-left: 1px solid var(--cx-line);
 }
 
@@ -132,18 +139,19 @@
 }
 
 .cx-split-main {
-  flex: 0 1 auto;
+  flex: 1 1 0;
   min-height: 0;
   padding-bottom: 30px;
 }
 
+/* pinned to the bottom like the ask field on the right; takes what it needs, at most 46 % of the column */
 .cx-dock {
-  flex: 1 0 42%;
+  flex: 0 0 auto;
+  max-height: 46%;
   display: flex;
   flex-direction: column;
   min-height: 0;
   margin: 0 var(--cx-pad);
-  border-top: 1px solid var(--cx-line);
 }
 
 .cx-dock-head {
@@ -200,8 +208,16 @@
 
 .cx-section {
   margin-top: 26px;
-  padding-top: 22px;
-  border-top: 1px solid var(--cx-line);
+}
+
+/* dividers are rows of their own: they fade in with the content instead of appearing ahead of it */
+.cx-rule {
+  height: 1px;
+  background: var(--cx-line);
+}
+
+.cx-section > .cx-rule {
+  margin-bottom: 22px;
 }
 
 .cx-empty {
@@ -752,13 +768,51 @@
   mask-image: linear-gradient(to bottom, transparent 0, #000 8px, #000 calc(100% - 36px), transparent 100%);
 }
 
-.cx-drawer-cols {
-  column-width: 320px;
+/* Options on the left; the rest stacks on the right. A third column on wide screens (centre column ≥ ~1040 px). */
+.cx-drawer-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  grid-template-areas:
+    "a b"
+    "a c";
   column-gap: 48px;
 }
 
+.cx-drawer-grid--two {
+  grid-template-rows: auto;
+  grid-template-areas: "b c";
+}
+
+.cx-dcol {
+  min-width: 0;
+}
+
+.cx-dcol--a {
+  grid-area: a;
+}
+
+.cx-dcol--b {
+  grid-area: b;
+}
+
+.cx-dcol--c {
+  grid-area: c;
+}
+
+.cx-drawer-grid--two .cx-dcol--a {
+  display: none;
+}
+
+@media (min-width: 1700px) {
+  .cx-drawer-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: auto;
+    grid-template-areas: "a b c";
+  }
+}
+
 .cx-dsec {
-  break-inside: avoid;
   padding: 14px 0 20px;
   border-top: 1px solid var(--cx-line);
 }

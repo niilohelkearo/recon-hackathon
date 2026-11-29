@@ -203,10 +203,9 @@ function threatText(view: StageView, t: StageThreat): string {
 
 function worldViewText(view: StageView, w: WorldView): string {
   const raised = w.raises.map((k) => view.threats.items.find((t) => t.key === k)).filter((t): t is StageThreat => !!t);
-  const parts = [sentence(`${bare(w.title)}: ${lowerFirst(bare(w.summary))}`)];
+  const parts = [sentence(w.title), sentence(w.summary)];
   if (w.signal) parts.push(sentence(`Signal: ${lowerFirst(bare(w.signal))}`));
   if (raised.length) parts.push(sentence(`It raises: ${raised.slice(0, 2).map((t) => lowerFirst(bare(t.title))).join("; ")}`));
-  parts.push("World views run in the background; they are not a choice.");
   return parts.join(" ");
 }
 
