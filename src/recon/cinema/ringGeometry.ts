@@ -166,7 +166,7 @@ export function composePose(a: ComposeInput): Pose {
     const arc = Math.sin(Math.PI * clamp(p, 0, 1));
     const lift = a.role === "top" ? 1 + 0.14 * arc : 1;
     // Siblings swing outward on their way up, clear of the chosen cloud that rises through the middle.
-    const swing = a.role === "flank" ? Math.sign(a.slot.x - a.cx) * 64 * arc : 0;
+    const swing = a.role === "flank" ? Math.sign(a.slot.x - a.cx) * 22 * arc : 0;
     s = {
       x: lerp(a.ring.x, a.slot.x, p) + swing,
       y: lerp(a.ring.y, a.slot.y, p),

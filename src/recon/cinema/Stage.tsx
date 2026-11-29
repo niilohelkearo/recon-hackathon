@@ -4,7 +4,7 @@ import { animate, motionValue } from "framer-motion";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { StageView } from "../engine";
 import { CarouselArrows, SPIN, StageCloud, type RingRef, type StageEntity } from "./Carousel";
-import { freeSlot, mod, nearestTurn, ringSlots, stageLayout } from "./ringGeometry";
+import { freeSlot, mod, nearestTurn, ringAngle, ringSlots, stageLayout } from "./ringGeometry";
 
 interface StageProps {
   view: StageView;
@@ -115,7 +115,7 @@ export function Stage({ view, onDecide, onReset, dataOpen, onToggleData }: Stage
   const rebuild = useCallback(
     (v: StageView) => {
       const now = performance.now();
-      const made = freshStage(v, 380);
+      const made = freshStage(v, 260);
       ringRef.current = made.ring;
       setFront(0);
       setEnts((prev) => [...prev.map((e) => dissolve(e, now)), ...made.ents]);
@@ -134,11 +134,20 @@ export function Stage({ view, onDecide, onReset, dataOpen, onToggleData }: Stage
       const now = performance.now();
       setEnts((prev) => {
         const siblings = prev.filter((e) => e.role === "ring" && !e.gone && e.kind === "decision" && e.key !== chosen.key).sort((a, b) => b.weight - a.weight);
-        const flanks = siblings.slice(0, FLANKS).map((e) => e.key);
+        // Each sibling glides to the flank on its own side of the table, so paths never cross the rising cloud.
+        const picked = siblings.slice(0, FLANKS);
+        const angle = (e: StageEntity) => ringAngle(e.ringIndex, e.ring?.target ?? 0, e.ring?.count ?? 1);
+        const across = [...picked].sort((a, b) => Math.sin(angle(a)) - Math.sin(angle(b)));
+        const nLeft = Math.ceil(picked.length / 2);
+        const slotOf = new Map<string, number>();
+        [across.slice(0, nLeft), across.slice(nLeft)].forEach((side, right) => {
+          // The one further back on the table takes the upper row.
+          [...side].sort((a, b) => Math.cos(angle(a)) - Math.cos(angle(b))).forEach((e, row) => slotOf.set(e.key, row * 2 + right));
+        });
         return prev.map((e) => {
           if (e.key === chosen.key) return { ...e, role: "top" as const, moveDelay: 0 };
-          const fi = flanks.indexOf(e.key);
-          if (fi >= 0) return { ...e, role: "flank" as const, slot: fi, slotCount: flanks.length, moveDelay: 90 + fi * 55 };
+          const slot = slotOf.get(e.key);
+          if (slot !== undefined) return { ...e, role: "flank" as const, slot, slotCount: picked.length, moveDelay: 90 + (slot >> 1) * 70 };
           return dissolve(e, now);
         });
       });
@@ -169,16 +178,27 @@ export function Stage({ view, onDecide, onReset, dataOpen, onToggleData }: Stage
     ringRef.current = made.ring;
     setFront(0);
     setEnts((prev) => {
+      // Flanks that the engine confirms stay where they landed; the rest dissolve and missing ones fade in
+      // in the free slots.
       const have = new Set<string>();
+      const taken = new Set<number>();
       const kept = prev.map((e) => {
         if (e.gone || e.role !== "flank") return e;
-        const i = want.findIndex((w) => w.id === e.id);
-        if (i < 0 || have.has(e.id!)) return dissolve(e, now);
+        if (!want.some((w) => w.id === e.id) || have.has(e.id!) || taken.has(e.slot)) return dissolve(e, now);
         have.add(e.id!);
-        return { ...e, slot: i, slotCount: want.length };
+        taken.add(e.slot);
+        return { ...e, slotCount: Math.max(want.length, e.slot + 1) };
       });
-      const added = want.flatMap((w, i) => (have.has(w.id) ? [] : [makeFlank(w, i, want.length, 160 + i * 60)]));
-      return [...kept, ...added, ...made.ents];
+      const count = Math.max(want.length, ...[...taken].map((t) => t + 1));
+      const added: StageEntity[] = [];
+      for (const w of want) {
+        if (have.has(w.id)) continue;
+        let slot = 0;
+        while (taken.has(slot)) slot++;
+        taken.add(slot);
+        added.push(makeFlank(w, slot, Math.max(count, slot + 1), 160 + added.length * 60));
+      }
+      return [...kept.map((e) => (!e.gone && e.role === "flank" ? { ...e, slotCount: Math.max(count, e.slot + 1) } : e)), ...added, ...made.ents];
     });
     later(prune, GONE_MS + 80);
     later(() => lock(false), 620);
