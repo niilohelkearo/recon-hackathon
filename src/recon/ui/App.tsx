@@ -1,9 +1,10 @@
-// ReCon desktop app (PROMPT_NIGHT_FINAL): decision tree | situation | analyst + next decision.
-// The whole engine runs in the browser (deterministic, no API calls).
-import { useEffect, useMemo, useRef, useState } from "react";
+// ReCon desktop app: playable bubble tree in the centre, Threats cloud left, AI analysis + Ask AI right.
+// The engine runs in the browser (deterministic, no API calls). Detailed data lives in a drawer.
+import { useEffect, useMemo, useState } from "react";
 import { changeDecision, decide, newTree, optionsAt, pathTo, quarterLabel, stressTest, type Tree } from "../engine";
 import { thansenFinland as sc } from "../scenarios/thansen-finland";
-import { AnalystPanel, ComparePanel, DecisionPanel, Situation, TreePanel } from "./panels";
+import { AnalysisCloud, AskAI, BubbleTree, DecisionPopup, Inspector, OptionsPopup, ThreatsCloud } from "./bubbles";
+import { ComparePanel, DataSources, fmt, Situation } from "./panels";
 
 const KEY = "recon.night-final.tree.v1";
 function load(): Tree | null {
@@ -22,7 +23,7 @@ function save(t: Tree) {
   }
 }
 
-/** The leaf below `id` on the path the user was exploring (or the first-child chain). */
+/** The leaf below `id` on the path the user was exploring (or the newest child chain). */
 function leafBelow(tree: Tree, id: string, lastLeaf: string): string {
   if (pathTo(tree, lastLeaf).some((n) => n.id === id)) return lastLeaf;
   let n = tree.nodes[id];
@@ -35,31 +36,19 @@ export function App() {
   const [selected, setSelected] = useState<string>(() => tree.rootId);
   const [lastLeaf, setLastLeaf] = useState<string>(() => tree.rootId);
   const [preview, setPreview] = useState<string | null>(null);
+  const [showOptions, setShowOptions] = useState(false);
   const [changing, setChanging] = useState<string | null>(null);
-  const [replay, setReplay] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [cmp, setCmp] = useState<string[]>([]);
   const [showCmp, setShowCmp] = useState(false);
+  const [showData, setShowData] = useState(false);
 
   useEffect(() => save(tree), [tree]);
-  const side = useRef<HTMLElement>(null);
-  const main = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    side.current?.scrollTo({ top: 0 });
-    main.current?.querySelector(".rc-sit")?.scrollTo({ top: 0 });
-  }, [selected, changing]);
   const node = tree.nodes[selected] ?? tree.nodes[tree.rootId];
   const changingNode = changing ? tree.nodes[changing] : null;
-  const baseForDecision = changingNode?.parentId ? tree.nodes[changingNode.parentId] : node;
-  const options = useMemo(() => optionsAt(sc, tree, baseForDecision.id), [tree, baseForDecision.id]);
-  const laterTitles = useMemo(() => {
-    if (!changingNode) return [];
-    const leaf = leafBelow(tree, changingNode.id, lastLeaf);
-    const p = pathTo(tree, leaf);
-    const i = p.findIndex((n) => n.id === changingNode.id);
-    return p.slice(i + 1).filter((n) => n.kind !== "stress").map((n) => (n.decisionId ? sc.decisions.find((d) => d.id === n.decisionId)!.title : "Continue"));
-  }, [tree, changingNode, lastLeaf]);
+  const base = changingNode?.parentId ? tree.nodes[changingNode.parentId] : node;
+  const options = useMemo(() => optionsAt(sc, tree, base.id), [tree, base.id]);
 
   function run(fn: () => { tree: Tree; id: string }) {
     setBusy(true);
@@ -71,6 +60,7 @@ export function App() {
         setSelected(r.id);
         setLastLeaf(r.id);
         setPreview(null);
+        setShowOptions(false);
         setChanging(null);
       } catch (e) {
         setError(e instanceof Error ? e.message : String(e));
@@ -79,17 +69,19 @@ export function App() {
       }
     }, 20);
   }
-
   const onDecide = (id: string | null) =>
-    run(() => (changingNode ? changeDecision(sc, tree, changingNode.id, id, leafBelow(tree, changingNode.id, lastLeaf), replay) : decide(sc, tree, node.id, id)));
-  const onStress = (key: string) => run(() => stressTest(sc, tree, node.id, key));
+    run(() => (changingNode ? changeDecision(sc, tree, changingNode.id, id, leafBelow(tree, changingNode.id, lastLeaf), true) : decide(sc, tree, node.id, id)));
   const select = (id: string) => {
     setSelected(id);
     setPreview(null);
     setChanging(null);
     if (!pathTo(tree, lastLeaf).some((n) => n.id === id)) setLastLeaf(id);
   };
-  const toggleCmp = (id: string) => setCmp((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c.slice(-1), id]));
+  const toggleCmp = (id: string) => {
+    const next = cmp.includes(id) ? cmp.filter((x) => x !== id) : [...cmp.slice(-1), id];
+    setCmp(next);
+    if (next.length === 2) setShowCmp(true);
+  };
   const reset = () => {
     const t = newTree(sc, "demo");
     setTree(t);
@@ -99,42 +91,66 @@ export function App() {
     setChanging(null);
     setCmp([]);
   };
+  const v = node.state.v;
+  const vd = (id: string) => sc.vars.find((x) => x.id === id);
 
   return (
-    <div className="rc-app">
-      <header className="rc-top">
+    <div className="bx-app">
+      <header className="bx-top">
         <span className="rc-brand">ReCon</span>
-        <span className="rc-sep" />
-        <span className="rc-q-top">{sc.question}</span>
-        <span className="rc-grow" />
-        <span className="rc-mono rc-small">{quarterLabel(sc, node.state.quarter)}</span>
-        {cmp.length === 2 && <button className="rc-btn small" onClick={() => setShowCmp(true)}>Compare A ↔ B</button>}
+        <div className="bx-question">
+          <span className="rc-muted rc-small">{sc.company} · strategic question</span>
+          <b>{sc.question}</b>
+        </div>
+        <div className="bx-status">
+          <span><em>{quarterLabel(sc, node.state.quarter)}</em>now</span>
+          <span><em>{node.state.decided.length}</em>decisions</span>
+          <span><em>{fmt(vd("stores"), v.stores ?? 0)}</em>stores</span>
+          <span><em>{fmt(vd("cumCash"), v.cumCash ?? 0)}</em>cash so far</span>
+          <span className={node.state.tensions.length ? "warn" : ""}><em>{node.state.tensions.length}</em>internal tensions</span>
+        </div>
+        <button className="rc-btn ghost small" onClick={() => setShowData(true)}>Data</button>
         <button className="rc-link" onClick={reset}>New game</button>
       </header>
-      <div className="rc-notice">{sc.notice}</div>
-      <div className="rc-body" ref={main}>
-        <TreePanel sc={sc} tree={tree} selected={node.id} onSelect={select} onChange={(id) => { setSelected(id); setChanging(id); setPreview(null); }} compareSel={cmp} onToggleCompare={toggleCmp} />
-        <Situation sc={sc} tree={tree} node={node} />
-        <aside className="rc-col rc-side" ref={side}>
-          {error && <p className="rc-blocked">{error}</p>}
-          <AnalystPanel sc={sc} node={node} onPreview={(id) => { setPreview(id); }} onStress={onStress} />
-          <DecisionPanel
-            sc={sc}
-            node={baseForDecision}
-            options={options}
-            preview={preview}
-            setPreview={setPreview}
-            onDecide={onDecide}
-            changing={changingNode}
-            replay={replay}
-            setReplay={setReplay}
-            laterTitles={laterTitles}
-            onCancelChange={() => setChanging(null)}
-            busy={busy}
-          />
+      <div className="bx-body">
+        <ThreatsCloud node={node} onStress={(k) => run(() => stressTest(sc, tree, node.id, k))} />
+        <main className="bx-center">
+          <Inspector sc={sc} node={node} onChange={() => { setChanging(node.id); setShowOptions(true); }} onCompare={() => toggleCmp(node.id)} cmpOn={cmp.includes(node.id)} />
+          {error && <p className="rc-blocked bx-error">{error}</p>}
+          <BubbleTree sc={sc} tree={tree} active={node.id} onSelect={select} onPreview={(id) => { setChanging(null); setPreview(id); }} onMore={() => { setChanging(null); setShowOptions(true); }} onContinue={() => onDecide(null)} compareSel={cmp} busy={busy} />
+          <div className="bx-legend">
+            <span><i className="lg active" />you are here</span>
+            <span><i className="lg path" />path so far</span>
+            <span><i className="lg explored" />explored elsewhere</span>
+            <span><i className="lg next" />possible next decisions</span>
+          </div>
+        </main>
+        <aside className="bx-right">
+          <AnalysisCloud sc={sc} node={node} onPreview={(id) => { setChanging(null); setPreview(id); }} />
+          <AskAI sc={sc} node={node} />
         </aside>
       </div>
-      {showCmp && cmp.length === 2 && <ComparePanel sc={sc} tree={tree} a={cmp[0]} b={cmp[1]} onClose={() => setShowCmp(false)} />}
+      <div className="rc-notice">{sc.notice}</div>
+
+      {showOptions && !preview && (
+        <OptionsPopup
+          options={options}
+          title={changingNode ? `Try another decision instead of “${changingNode.decisionId ? sc.decisions.find((d) => d.id === changingNode.decisionId)?.title : "continuing"}” — later decisions are replayed` : `All options for ${quarterLabel(sc, node.state.quarter + 1)}`}
+          onPick={setPreview}
+          onClose={() => { setShowOptions(false); setChanging(null); }}
+        />
+      )}
+      {preview && <DecisionPopup sc={sc} node={base} id={preview} busy={busy} changing={Boolean(changingNode)} onDecide={onDecide} onClose={() => setPreview(null)} />}
+      {showCmp && cmp.length === 2 && <ComparePanel sc={sc} tree={tree} a={cmp[0]} b={cmp[1]} onClose={() => { setShowCmp(false); setCmp([]); }} />}
+      {showData && (
+        <div className="pop-back" onClick={() => setShowData(false)}>
+          <div className="bx-drawer" onClick={(e) => e.stopPropagation()}>
+            <div className="rc-insight-top"><b>Data behind this situation</b><button className="rc-link" onClick={() => setShowData(false)}>Close</button></div>
+            <Situation sc={sc} tree={tree} node={node} />
+            <div className="rc-card"><div className="rc-card-h">Sources</div><DataSources sc={sc} /></div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

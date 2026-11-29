@@ -1,6 +1,5 @@
 // Panels of the desktop UI: decision tree, situation, analyst (insights / threats / data), decision picker, compare.
-import { useMemo, useState, type ReactElement } from "react";
-import { compare, pathTo, previewDecision, quarterLabel, type Category, type Finding, type Occurrence, type OptionView, type Scenario, type Tree, type TreeNode, type VarDef } from "../engine";
+import { compare, quarterLabel, type Category, type Scenario, type Tree, type TreeNode, type VarDef } from "../engine";
 import { targetGap, utility } from "../engine/state";
 
 export const CATEGORY: Record<Category, string> = {
@@ -23,57 +22,13 @@ function Delta({ v, d }: { v?: VarDef; d: number }) {
   const good = v?.goodUp === undefined ? null : (d > 0) === v.goodUp;
   return <span className={`rc-delta ${good === null ? "" : good ? "up" : "down"}`}>{d > 0 ? "+" : "−"}{Math.abs(d).toFixed(v?.digits ?? 1)}</span>;
 }
-const pct = (x: number) => `${Math.round(x * 100)} %`;
-function Basis({ b, share }: { b: keyof typeof BASIS; share?: number }) {
+export const pct = (x: number) => `${Math.round(x * 100)} %`;
+export function Basis({ b, share }: { b: keyof typeof BASIS; share?: number }) {
   return (
     <span className={`rc-basis ${b}`} title={b === "model" ? "Share of simulated runs (incentive model), not a forecast" : b === "empirical" ? "Base rate or fact with a source" : "Assumption to verify"}>
       {share !== undefined ? `${pct(share)} of runs · ` : ""}
       {BASIS[b]}
     </span>
-  );
-}
-
-// ---------------- Decision tree ----------------
-export function TreePanel(props: {
-  sc: Scenario;
-  tree: Tree;
-  selected: string;
-  onSelect: (id: string) => void;
-  onChange: (id: string) => void;
-  compareSel: string[];
-  onToggleCompare: (id: string) => void;
-}) {
-  const { sc, tree, selected } = props;
-  const onPath = new Set(pathTo(tree, selected).map((n) => n.id));
-  const render = (id: string, depth: number): ReactElement => {
-    const n = tree.nodes[id];
-    const d = n.decisionId ? sc.decisions.find((x) => x.id === n.decisionId) : null;
-    return (
-      <div key={id} className="rc-tnode-wrap">
-        <div className={`rc-tnode ${id === selected ? "sel" : ""} ${onPath.has(id) ? "path" : ""} k-${n.kind}`} style={{ paddingLeft: 8 + depth * 14 }} onClick={() => props.onSelect(id)}>
-          <span className="rc-dot" />
-          <span className="rc-tlabel">
-            <span className="rc-q">{n.kind === "root" ? "Start" : quarterLabel(sc, n.state.quarter)}</span>
-            {n.kind === "root" ? quarterLabel(sc, 0) : n.kind === "stress" ? n.label.replace(/^Stress test · /, "Stress: ") : d ? d.title : "Continue (no new decision)"}
-          </span>
-          {d && <span className={`rc-cat c-${d.category}`}>{CATEGORY[d.category]}</span>}
-        </div>
-        {id === selected && n.kind !== "root" && (
-          <div className="rc-tactions" style={{ paddingLeft: 22 + depth * 14 }}>
-            <button className="rc-link" onClick={() => props.onChange(id)}>Change this decision</button>
-            <button className={`rc-link ${props.compareSel.includes(id) ? "on" : ""}`} onClick={() => props.onToggleCompare(id)}>{props.compareSel.includes(id) ? "Selected for compare" : "Compare"}</button>
-          </div>
-        )}
-        {n.children.map((c) => render(c, depth + 1))}
-      </div>
-    );
-  };
-  return (
-    <aside className="rc-col rc-tree">
-      <div className="rc-h">Decision tree</div>
-      <p className="rc-help">Every node is the situation after a decision. Change an earlier decision to explore another path; later decisions are replayed.</p>
-      {render(tree.rootId, 0)}
-    </aside>
   );
 }
 
@@ -188,162 +143,30 @@ export function Situation({ sc, tree, node }: { sc: Scenario; tree: Tree; node: 
   );
 }
 
-// ---------------- Analyst: insights / threats / data ----------------
-export function AnalystPanel({ sc, node, onPreview, onStress }: { sc: Scenario; node: TreeNode; onPreview: (id: string) => void; onStress: (key: string) => void }) {
-  const [tab, setTab] = useState<"insights" | "threats" | "data">("insights");
-  const r = node.result;
-  const threats = (r?.occurrences ?? []).filter((o) => o.impactCash < -0.05 || o.impactCaps < -0.5).sort((a, b) => b.share * (Math.abs(b.impactCash) / 3 + Math.abs(b.impactCaps) / 5) - a.share * (Math.abs(a.impactCash) / 3 + Math.abs(a.impactCaps) / 5));
-  const title = (id: string) => sc.decisions.find((d) => d.id === id)?.title ?? id;
+// ---------------- Supporting data (sources) ----------------
+export function DataSources({ sc }: { sc: Scenario }) {
   return (
-    <section className="rc-analyst">
-      <div className="rc-tabs">
-        {(["insights", "threats", "data"] as const).map((t) => (
-          <button key={t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>
-            {t === "insights" ? "Analyst" : t === "threats" ? `Threats${threats.length ? ` · ${threats.length}` : ""}` : "Data"}
-          </button>
-        ))}
-      </div>
-      {tab === "insights" && (
-        <div>
-          {!r?.findings.length && <p className="rc-muted">Nothing here needs leadership's attention beyond what the records already cover.</p>}
-          {r?.findings.map((f: Finding) => (
-            <article key={f.id} className={`rc-insight t-${f.type}`}>
-              <div className="rc-insight-top"><span className="rc-type">{f.type === "blocked" ? "Not possible yet" : f.type}</span><Basis b={f.basis} share={f.share} /></div>
-              <h3>{f.headline}</h3>
-              <p>{f.why}</p>
-              <p className="rc-records">Your records — {f.records}</p>
-              {f.signal && <p className="rc-signal">Signal to watch: {f.signal}</p>}
-              {f.addressedBy.length > 0 && (
-                <div className="rc-addr">{f.type === "blocked" ? "Unlocked by" : "Could address it"}: {f.addressedBy.map((id) => <button key={id} className="rc-chip" onClick={() => onPreview(id)}>{title(id)}</button>)}</div>
-              )}
-            </article>
+    <div className="rc-data">
+      <p className="rc-muted rc-small">{sc.notice}</p>
+      {(["public_fact", "synthetic_internal", "model_assumption"] as const).map((k) => (
+        <div key={k}>
+          <div className="rc-card-h">{k === "public_fact" ? "Public facts" : k === "synthetic_internal" ? "Leadership records (synthetic)" : "Model assumptions"}</div>
+          {sc.evidence.filter((e) => e.kind === k).map((e) => (
+            <div key={e.id} className="rc-ev">
+              <span>{e.label}</span>
+              <span className="rc-mono">{e.value}</span>
+              {e.source && <a href={e.source} target="_blank" rel="noreferrer">source{e.asOf ? ` · ${e.asOf}` : ""}</a>}
+            </div>
           ))}
-        </div>
-      )}
-      {tab === "threats" && (
-        <div>
-          {!threats.length && <p className="rc-muted">No threat appears in at least 8 % of the simulated runs of this quarter.</p>}
-          {threats.map((o: Occurrence) => (
-            <div key={o.key} className="rc-threat">
-              <div className="rc-insight-top"><b>{o.title}</b>{o.inSettled && <span className="rc-tag">happened</span>}</div>
-              <div className="rc-mono rc-small"><Basis b={o.basis} share={o.share} /> · cash {o.impactCash >= 0 ? "+" : "−"}{Math.abs(o.impactCash).toFixed(2)} M€ · capabilities {o.impactCaps >= 0 ? "+" : "−"}{Math.abs(o.impactCaps).toFixed(1)} pts</div>
-              <div className="rc-small rc-muted">{o.why}</div>
-              {o.signal && <div className="rc-small rc-signal">Signal: {o.signal}</div>}
-              {!o.inSettled && node.parentId && <button className="rc-link" onClick={() => onStress(o.key)}>Stress test: continue as if this happens</button>}
+          {k === "synthetic_internal" && sc.records.map((rec) => (
+            <div key={rec.id} className="rc-ev">
+              <span>{rec.title}</span>
+              <span className="rc-small">{rec.topics.map((t) => `${sc.topics[t.topic] ?? t.topic} (${t.depth.replace("_", " ")})`).join(" · ")}</span>
             </div>
           ))}
         </div>
-      )}
-      {tab === "data" && (
-        <div className="rc-data">
-          <p className="rc-muted rc-small">{sc.notice}</p>
-          {(["public_fact", "synthetic_internal", "model_assumption"] as const).map((k) => (
-            <div key={k}>
-              <div className="rc-card-h">{k === "public_fact" ? "Public facts" : k === "synthetic_internal" ? "Leadership records (synthetic)" : "Model assumptions"}</div>
-              {sc.evidence.filter((e) => e.kind === k).map((e) => (
-                <div key={e.id} className="rc-ev">
-                  <span>{e.label}</span>
-                  <span className="rc-mono">{e.value}</span>
-                  {e.source && <a href={e.source} target="_blank" rel="noreferrer">source{e.asOf ? ` · ${e.asOf}` : ""}</a>}
-                </div>
-              ))}
-              {k === "synthetic_internal" && sc.records.map((rec) => (
-                <div key={rec.id} className="rc-ev">
-                  <span>{rec.title}</span>
-                  <span className="rc-small">{rec.topics.map((t) => `${sc.topics[t.topic] ?? t.topic} (${t.depth.replace("_", " ")})`).join(" · ")}</span>
-                </div>
-              ))}
-            </div>
-          ))}
-        </div>
-      )}
-    </section>
-  );
-}
-
-// ---------------- Decision picker + preview ----------------
-export function DecisionPanel(props: {
-  sc: Scenario;
-  node: TreeNode;
-  options: OptionView[];
-  preview: string | null;
-  setPreview: (id: string | null) => void;
-  onDecide: (id: string | null) => void;
-  changing: TreeNode | null;
-  replay: boolean;
-  setReplay: (b: boolean) => void;
-  laterTitles: string[];
-  onCancelChange: () => void;
-  busy: boolean;
-}) {
-  const { sc, node, options, preview } = props;
-  const [cat, setCat] = useState<Category | "all">("all");
-  const p = useMemo(() => (preview ? previewDecision(sc, node.state, preview) : null), [sc, node, preview]);
-  const d = preview ? sc.decisions.find((x) => x.id === preview) : null;
-  const shown = options.filter((o) => (cat === "all" || o.category === cat) && !o.blockedBy.includes("Already decided on this path"));
-  shown.sort((a, b) => Number(b.suggested) - Number(a.suggested) || Number(b.feasible) - Number(a.feasible));
-  const old = props.changing?.decisionId ? sc.decisions.find((x) => x.id === props.changing!.decisionId)?.title : null;
-  return (
-    <section className="rc-decide">
-      <div className="rc-h">{props.changing ? `Change the decision of ${quarterLabel(sc, props.changing.state.quarter)}` : `Next decision · ${quarterLabel(sc, node.state.quarter + 1)}`}</div>
-      {props.changing && (
-        <div className="rc-change">
-          <div>Instead of <b>{old ?? "continuing"}</b>, choose another decision from the same situation.</div>
-          {props.laterTitles.length > 0 && (
-            <label><input type="checkbox" checked={props.replay} onChange={(e) => props.setReplay(e.target.checked)} /> Replay the later decisions ({props.laterTitles.join(" → ")})</label>
-          )}
-          <button className="rc-link" onClick={props.onCancelChange}>Cancel</button>
-        </div>
-      )}
-      {d && p ? (
-        <div className="rc-preview">
-          <div className="rc-insight-top"><span className={`rc-cat c-${d.category}`}>{CATEGORY[d.category]}</span><button className="rc-link" onClick={() => props.setPreview(null)}>Back to options</button></div>
-          <h3>{d.title}</h3>
-          <p>{d.summary}</p>
-          {d.consequences && <ul className="rc-list">{d.consequences.map((c) => <li key={c}>{c}</li>)}</ul>}
-          {p.affected.length > 0 && (
-            <>
-              <div className="rc-card-h">Who is affected (through their incentives)</div>
-              {p.affected.map((a) => (
-                <div key={a.actorId} className="rc-aff">
-                  <span className={a.delta >= 0 ? "up" : "down"}>{a.delta >= 0 ? "▲" : "▼"}</span> <b>{a.name}</b> <span className="rc-muted">{a.via.length ? `via ${a.via.join(", ")}` : "enters the game"}</span>
-                </div>
-              ))}
-            </>
-          )}
-          {p.lands.length > 0 && <p className="rc-small rc-muted">Lands later: {p.lands.map((l) => `${l.label} (+${l.delay} q)`).join(" · ")}</p>}
-          {d.assumptions?.map((a) => <p key={a.text} className="rc-small"><Basis b={a.basis} /> {a.text}</p>)}
-          {p.blockedBy.length > 0 ? (
-            <p className="rc-blocked">Not possible now: {p.blockedBy.join("; ")}</p>
-          ) : (
-            <button className="rc-btn" disabled={props.busy} onClick={() => props.onDecide(d.id)}>{props.busy ? "Simulating…" : props.changing ? "Use this decision instead" : "Decide and simulate the quarter"}</button>
-          )}
-        </div>
-      ) : (
-        <>
-          <div className="rc-cats">
-            {(["all", ...Object.keys(CATEGORY)] as (Category | "all")[]).map((c) => (
-              <button key={c} className={cat === c ? "on" : ""} onClick={() => setCat(c)}>{c === "all" ? "All" : CATEGORY[c]}</button>
-            ))}
-          </div>
-          <div className="rc-opts">
-            {shown.map((o) => (
-              <button key={o.id} className={`rc-opt ${o.feasible ? "" : "blocked"} ${o.suggested ? "sugg" : ""}`} onClick={() => props.setPreview(o.id)}>
-                <span className="rc-opt-top">{o.suggested && <span className="rc-star">Suggested</span>}<span className={`rc-cat c-${o.category}`}>{CATEGORY[o.category]}</span></span>
-                <span className="rc-opt-t">{o.title}</span>
-                <span className="rc-opt-s">{o.feasible ? o.reason ?? o.summary : o.blockedBy[0]}</span>
-              </button>
-            ))}
-          </div>
-          {!props.changing && (
-            <button className="rc-btn ghost" disabled={props.busy} onClick={() => props.onDecide(null)}>{props.busy ? "Simulating…" : "Continue one quarter without a new decision"}</button>
-          )}
-          {props.changing && (
-            <button className="rc-btn ghost" disabled={props.busy} onClick={() => props.onDecide(null)}>Continue without a decision instead</button>
-          )}
-        </>
-      )}
-    </section>
+      ))}
+    </div>
   );
 }
 

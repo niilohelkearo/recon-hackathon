@@ -8,6 +8,7 @@ import "@fontsource/jetbrains-mono/latin-500.css";
 import "../../app/styles/tokens.css";
 import "../../app/styles/base.css";
 import "./recon.css";
+import "./bubbles.css";
 import { App } from "./App";
 
 createRoot(document.getElementById("root")!).render(

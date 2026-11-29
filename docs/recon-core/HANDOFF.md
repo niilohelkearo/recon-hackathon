@@ -1,6 +1,6 @@
 # HANDOFF — PROMPT_NIGHT_FINAL (branch `akseli/night-final`)
 
-Last updated: 29.11.2026 09:05 (Claude, session 1). **Status: working end to end. Engine, scenario, desktop UI, tests and docs are done.
+Last updated: 29.11.2026 10:00 (Claude, session 1; bubble UI added, §6). **Status: working end to end. Engine, scenario, desktop UI, tests and docs are done.
 What is left is listed below in priority order, each with an acceptance check.**
 
 Read in this order: this file → `docs/recon-core/ARCHITECTURE.md` (binding design) → `PROMPT_NIGHT_FINAL.md` (spec, Finnish)
@@ -61,6 +61,17 @@ Read in this order: this file → `docs/recon-core/ARCHITECTURE.md` (binding des
    Check: same UI, new file `src/recon/scenarios/vireon-*.ts`, engine untouched.
 8. **Optional narrator:** `narrate(step) → prose` with a cost cap; it may only rewrite text, never numbers or choices (ARCHITECTURE §8).
 9. **Remove the legacy code** (`src/engine`, `src/api`, `src/app` except styles, old tests, `functions/api`) once the team accepts the new core.
+
+## 6. Frontend redesign: playable bubble tree (29.11. 10:00, spec `docs/recon-core/PROMPT_BUBBLE_UI.md`)
+Done, frontend only (engine untouched): `src/recon/ui/bubbles.tsx` + `bubbles.css` + `ask.ts`, new `App.tsx`.
+- Centre: tidy tree of floating bubbles (x = quarter, y = branch), SVG links, active node large and glowing, path vs explored,
+  dashed "next" bubbles (Analyst suggestions + All options + Wait a quarter). Hover = what changed / why it matters; click = continue
+  from there. Inspector card (bottom left): "Try another decision here" (replays later decisions) and Compare.
+- Left: Threats cloud (share + basis, signal, "What if it happens?" stress test). Right: AI analysis cloud (≤ 3 insights, blind-spot label
+  per insight) + "What leadership may be missing" (topics grouped Not in records / Assumed fine / Only mentioned / Well discussed;
+  bright = touched now) + Ask AI (presets + free text, answers composed from the state in `ask.ts`, no LLM).
+- Top: question, company, quarter, decisions, stores, cash, tensions; detailed numbers, actors, tensions, log and sources in the Data drawer.
+Next for the UI: keyboard navigation, a mini-map for long trees, Ask AI phrasing variety, optional live LLM behind a cost cap.
 
 ## 5. Rules that must stay true (tests enforce most)
 Deterministic (seeded), offline, no scenario names in `src/recon/engine` (grep test), numbers only from `model()`, every share labelled
