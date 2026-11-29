@@ -28,8 +28,8 @@ export interface CloudProps {
 }
 
 /** The canvas is larger than the box: room for the 1.2× expansion, breathing, drift, vibration and the fog-in. */
-const PAD_SCALE = 1.62;
-const PAD_PX = 32;
+const PAD_SCALE = 1.45;
+const PAD_PX = 24;
 const BUCKET = 16;
 const MAX_CSS = 2600;
 const MATERIALIZE_S = 0.9;
@@ -100,6 +100,16 @@ function spritesFor(dpr: number): SpriteSet {
   return set;
 }
 
+/** Size steps from this one up are drawn as sprites; smaller particles are anti-aliased rects (indistinguishable at ≤1.7 px). */
+const SPRITE_FROM = 5;
+const RECT_SIDE = 1.15;
+
+function growF32(old: Float32Array, length: number): Float32Array {
+  const next = new Float32Array(length);
+  next.set(old);
+  return next;
+}
+
 const sizeStep = (size: number): number => Math.min(SIZE_STEPS - 1, Math.max(0, Math.round((size - SIZE_MIN) / SIZE_STEP)));
 
 /** Unit-circle haze gradients (scaled to the ellipse at draw time): the fog the particles float in. */
@@ -114,6 +124,7 @@ function haze(ctx: CanvasRenderingContext2D, rgb: string): CanvasGradient {
 export class CloudSim implements Tickable {
   private root: HTMLElement | null = null;
   private canvas: HTMLCanvasElement | null = null;
+  private label: HTMLElement | null = null;
   private ctx: CanvasRenderingContext2D | null = null;
   private p: CloudProps;
   private seed: number;
@@ -127,6 +138,7 @@ export class CloudSim implements Tickable {
   private dim: number;
   private acc: number;
   private mat = 1; // materialise progress 0..1
+  private matStart = -1; // wall clock (ms) of the first frame of the fog-in
 
   private sizeChanged = false;
   private lastRectW = 0;
@@ -138,6 +150,7 @@ export class CloudSim implements Tickable {
   private breatheW: number;
   private breatheP: number;
   private steps: Uint8Array = new Uint8Array(0);
+  private deferred: Float32Array = new Float32Array(0);
   private hazeWhite: CanvasGradient | null = null;
   private hazeOrange: CanvasGradient | null = null;
 
@@ -154,13 +167,17 @@ export class CloudSim implements Tickable {
     this.breatheP = b * TAU;
   }
 
-  attach(root: HTMLElement, canvas: HTMLCanvasElement): void {
+  attach(root: HTMLElement, canvas: HTMLCanvasElement, label: HTMLElement | null = null): void {
     this.root = root;
     this.canvas = canvas;
+    this.label = label;
     this.ctx = canvas.getContext("2d");
     this.hazeWhite = this.ctx ? haze(this.ctx, "255,255,255") : null;
     this.hazeOrange = this.ctx ? haze(this.ctx, "255,107,0") : null;
     this.mat = this.p.materialize ? 0 : 1;
+    this.matStart = -1;
+    // The label arrives with the fog; hidden before the first paint so it never flashes.
+    if (label && this.p.materialize) label.style.opacity = "0";
     this.fx = this.fy = 1;
     this.lastRectW = this.lastRectH = 0;
     this.sizeChanged = false;
@@ -168,6 +185,11 @@ export class CloudSim implements Tickable {
   }
 
   detach(): void {
+    if (this.label) {
+      this.label.style.opacity = "";
+      this.label.style.transform = "";
+    }
+    this.label = null;
     this.root = null;
     this.canvas = null;
     this.ctx = null;
@@ -208,7 +230,17 @@ export class CloudSim implements Tickable {
     this.dim = easeToward(this.dim, clamp01(this.p.dim), EASE, frames);
     this.acc = easeToward(this.acc, this.p.accent ? 1 : 0, EASE, frames);
     this.dens = easeToward(this.dens, clamp01(this.p.density), EASE, frames);
-    if (this.mat < 1) this.mat = Math.min(1, this.mat + env.dt / MATERIALIZE_S);
+    if (this.mat < 1) {
+      // Wall-clock driven, so the fog-in takes 900 ms whatever the frame rate.
+      if (this.matStart < 0) this.matStart = env.now;
+      this.mat = clamp01((env.now - this.matStart) / (MATERIALIZE_S * 1000));
+      const label = this.label;
+      if (label) {
+        const done = this.mat >= 1;
+        label.style.opacity = done ? "" : String(smoothstep(this.mat));
+        label.style.transform = done || env.reducedMotion ? "" : `scale(${(0.94 + 0.06 * (1 - Math.pow(1 - this.mat, 3))).toFixed(4)})`;
+      }
+    }
 
     // Particle population: grow/shrink by fading, never re-spawn.
     const target = particleCount(this.p.density, width, height);
@@ -272,9 +304,10 @@ export class CloudSim implements Tickable {
     const presK = 1 - Math.pow(1 - 0.07, frames);
     const set = spritesFor(this.dpr);
     const steps = this.steps;
+    let nd = 0;
 
     // Haze under the particles: one soft gradient, same breath/expansion/dim as the particles.
-    const hazeA = (0.035 + 0.075 * this.dens) * dim * pulse * (condensing ? Math.pow(mat, 2) : 1);
+    const hazeA = (0.03 + 0.06 * this.dens) * dim * pulse * (condensing ? Math.pow(mat, 2) : 1);
     if (hazeA > 0.002 && this.hazeWhite && this.hazeOrange) {
       const hs = 1 + grow;
       ctx.save();
@@ -291,6 +324,7 @@ export class CloudSim implements Tickable {
       ctx.restore();
     }
 
+    ctx.fillStyle = "#FFFFFF";
     for (let i = 0; i < ps.length; i++) {
       const q = ps[i];
       const want = i < target ? 1 : 0;
@@ -330,21 +364,39 @@ export class CloudSim implements Tickable {
       }
 
       const k = steps[i];
-      const d = set.dot[k];
-      const h = d / 2;
+      let wa = a;
       if (q.accent && acc > 0.004) {
-        const g = set.halo[k];
-        ctx.globalAlpha = a * acc;
-        ctx.drawImage(set.glow[k], x - g / 2, y - g / 2, g, g);
-        ctx.drawImage(set.orange[k], x - h, y - h, d, d);
-        if (acc < 0.996) {
-          ctx.globalAlpha = a * (1 - acc);
-          ctx.drawImage(set.white[k], x - h, y - h, d, d);
-        }
-      } else {
-        ctx.globalAlpha = a;
-        ctx.drawImage(set.white[k], x - h, y - h, d, d);
+        // Orange particles are drawn after the white ones (one fill colour per pass).
+        if (this.deferred.length < (nd + 1) * 4) this.deferred = growF32(this.deferred, (nd + 1) * 8);
+        const o = nd * 4;
+        this.deferred[o] = x;
+        this.deferred[o + 1] = y;
+        this.deferred[o + 2] = a * acc;
+        this.deferred[o + 3] = k;
+        nd++;
+        wa = a * (1 - acc);
+        if (wa < 0.004) continue;
       }
+      ctx.globalAlpha = wa;
+      if (k >= SPRITE_FROM) {
+        // The few large particles keep a soft round sprite; drawImage costs ~8× a fillRect, so only these.
+        const d = set.dot[k];
+        ctx.drawImage(set.white[k], x - d / 2, y - d / 2, d, d);
+      } else {
+        const d = q.size * RECT_SIDE;
+        ctx.fillRect(x - d / 2, y - d / 2, d, d);
+      }
+    }
+
+    const df = this.deferred;
+    for (let j = 0; j < nd; j++) {
+      const o = j * 4;
+      const k = df[o + 3];
+      const d = set.dot[k];
+      const g = set.halo[k];
+      ctx.globalAlpha = df[o + 2];
+      ctx.drawImage(set.glow[k], df[o] - g / 2, df[o + 1] - g / 2, g, g);
+      ctx.drawImage(set.orange[k], df[o] - d / 2, df[o + 1] - d / 2, d, d);
     }
     ctx.globalAlpha = 1;
   }

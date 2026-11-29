@@ -3,6 +3,8 @@
 export interface FrameEnv {
   /** Seconds of animated time (does not advance while the tab is hidden). */
   t: number;
+  /** Wall clock of this frame in ms. */
+  now: number;
   /** Seconds since the previous frame (capped). */
   dt: number;
   /** Elapsed time in 60 Hz frames (dt × 60), for frame-rate independent easing. */
@@ -20,7 +22,7 @@ export interface Tickable {
 }
 
 const clouds = new Set<Tickable>();
-const env: FrameEnv = { t: 0, dt: 1 / 60, frames: 1, pointerX: 0, pointerY: 0, pointerActive: false, reducedMotion: false, viewportW: 0, viewportH: 0 };
+const env: FrameEnv = { t: 0, now: 0, dt: 1 / 60, frames: 1, pointerX: 0, pointerY: 0, pointerActive: false, reducedMotion: false, viewportW: 0, viewportH: 0 };
 
 /** Dev-only counters (read by the demo page). */
 export const loopStats = { clouds: 0, frames: 0, avgStepMs: 0 };
@@ -29,18 +31,20 @@ let raf = 0;
 let last = 0;
 let listening = false;
 
-function tick(now: number): void {
+function tick(): void {
   raf = requestAnimationFrame(tick);
+  // performance.now() rather than the rAF timestamp: it also follows a virtual clock (headless screenshots).
+  const now = performance.now();
   const dt = last ? Math.min(0.05, Math.max(0, (now - last) / 1000)) : 1 / 60;
   last = now;
   env.t += dt;
+  env.now = now;
   env.dt = dt;
   env.frames = dt * 60;
   env.viewportW = window.innerWidth;
   env.viewportH = window.innerHeight;
-  const t0 = performance.now();
   for (const c of clouds) c.step(env);
-  const ms = performance.now() - t0;
+  const ms = performance.now() - now;
   loopStats.frames++;
   loopStats.avgStepMs += (ms - loopStats.avgStepMs) * 0.05;
 }

@@ -110,7 +110,7 @@ export interface Particle {
   p2: number;
   p3: number;
   p4: number;
-  /** Micro-vibration: angular frequency (rad/s), phases, per-particle gain (0.6–1). */
+  /** Micro-vibration: angular frequency (rad/s), phases, per-particle gain (0.7–1). */
   wf: number;
   v1: number;
   v2: number;
@@ -155,7 +155,7 @@ export function makeParticle(seed: number, index: number): Particle {
     wf: TAU * (9 + 7 * rnd()),
     v1: rnd() * TAU,
     v2: rnd() * TAU,
-    vk: 0.6 + 0.4 * rnd(),
+    vk: 0.7 + 0.3 * rnd(),
     accent: rnd() < ACCENT_SHARE,
     spread: 1.22 + 0.3 * rnd() + 0.1 * r,
     swirl: (rnd() - 0.5) * 0.7,

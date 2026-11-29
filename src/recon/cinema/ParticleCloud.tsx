@@ -1,6 +1,6 @@
 // Canvas particle cloud (PROMPT_UI_CINEMATIC §4): white particle fog in an ellipse, always breathing, reacting to the mouse.
 // The props below are the contract: other tasks use them as written. Do not change their meaning.
-import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type Ref } from "react";
+import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type Ref } from "react";
 import { CloudSim, type CloudProps } from "./particles/cloud";
 import { registerCloud } from "./particles/loop";
 
@@ -74,7 +74,7 @@ export function ParticleCloud({
     const canvas = canvasRef.current;
     if (!root || !canvas) return;
     const sim = new CloudSim(latest.current);
-    sim.attach(root, canvas);
+    sim.attach(root, canvas, labelRef.current);
     simRef.current = sim;
     const unregister = registerCloud(sim);
     return () => {
@@ -87,23 +87,6 @@ export function ParticleCloud({
   useLayoutEffect(() => {
     simRef.current?.setProps(latest.current);
   });
-
-  // The label arrives with the fog: fade + slight scale-up over the same 900 ms.
-  useEffect(() => {
-    const el = labelRef.current;
-    if (!materialize || !el || typeof el.animate !== "function") return;
-    const calm = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    const anim = el.animate(
-      [
-        { opacity: 0, transform: calm ? "none" : "scale(0.94)" },
-        { opacity: 1, transform: "none" },
-      ],
-      { duration: 900, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "backwards" },
-    );
-    return () => anim.cancel();
-    // Mount-only by design: toggling `materialize` later must not replay the entrance.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (!onClick || e.target !== e.currentTarget || e.repeat) return;
