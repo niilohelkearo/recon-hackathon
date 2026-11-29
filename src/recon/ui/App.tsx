@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { changeDecision, decide, newTree, optionsAt, pathTo, quarterLabel, stressTest, type Tree } from "../engine";
 import { thansenFinland as sc } from "../scenarios/thansen-finland";
 import { AnalysisCloud, AskAI, BubbleTree, DecisionPopup, Inspector, OptionsPopup, ThreatsCloud } from "./bubbles";
-import { ComparePanel, DataSources, fmt, Situation } from "./panels";
+import { ComparePanel, DataSources, Situation } from "./panels";
 
 const KEY = "recon.night-final.tree.v1";
 function load(): Tree | null {
@@ -91,8 +91,6 @@ export function App() {
     setChanging(null);
     setCmp([]);
   };
-  const v = node.state.v;
-  const vd = (id: string) => sc.vars.find((x) => x.id === id);
 
   return (
     <div className="bx-app">
@@ -101,13 +99,6 @@ export function App() {
         <div className="bx-question">
           <span className="rc-muted rc-small">{sc.company} · strategic question</span>
           <b>{sc.question}</b>
-        </div>
-        <div className="bx-status">
-          <span><em>{quarterLabel(sc, node.state.quarter)}</em>now</span>
-          <span><em>{node.state.decided.length}</em>decisions</span>
-          <span><em>{fmt(vd("stores"), v.stores ?? 0)}</em>stores</span>
-          <span><em>{fmt(vd("cumCash"), v.cumCash ?? 0)}</em>cash so far</span>
-          <span className={node.state.tensions.length ? "warn" : ""}><em>{node.state.tensions.length}</em>internal tensions</span>
         </div>
         <button className="rc-btn ghost small" onClick={() => setShowData(true)}>Data</button>
         <button className="rc-link" onClick={reset}>New game</button>
