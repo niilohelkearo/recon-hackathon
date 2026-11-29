@@ -5,26 +5,29 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { decide, newTree, stageView, type StageView, type Tree } from "../engine";
 import { thansenFinland as sc } from "../scenarios/thansen-finland";
 import type { StepReply, StepRequest } from "./gameWorker";
+import { fingerprint, pack, restore, type Position } from "./persist";
 
 const KEY = "recon.cinema.tree.v1";
 /** The new view never lands earlier than this after the click: the old ring needs the time to clear. */
 const MIN_STEP_MS = 460;
 const WORKER_TIMEOUT_MS = 1800;
 
-interface Position {
-  tree: Tree;
-  nodeId: string;
-}
+/** Only a save of this build and this scenario content is resumed (see persist.ts). */
+const FP = fingerprint(sc);
+
 interface GameState extends Position {
   view: StageView;
 }
+
+/** ok: the new view is in place. failed: the engine refused the decision. superseded: a new game started meanwhile. */
+export type StepOutcome = "ok" | "failed" | "superseded";
 
 export interface Game {
   view: StageView;
   /** A decision is being computed. */
   pending: boolean;
-  /** Take a decision from the current node. Resolves true when the new view is in place, false if it failed. */
-  decide: (decisionId: string) => Promise<boolean>;
+  /** Take a decision from the current node. The previous view stays until the new one is in place. */
+  decide: (decisionId: string) => Promise<StepOutcome>;
   /** Start over from an empty tree. */
   reset: () => void;
 }
@@ -38,24 +41,27 @@ function autoIds(): string[] {
   }
 }
 
-function load(): Position | null {
+function load(): GameState | null {
+  let raw: string | null = null;
   try {
-    const raw = window.localStorage.getItem(KEY);
-    if (!raw) return null;
-    const p = JSON.parse(raw) as Position;
-    if (p?.tree?.scenarioId !== sc.id || !p.tree.nodes?.[p.nodeId]) return null;
-    return p;
+    raw = window.localStorage.getItem(KEY);
   } catch {
     return null;
   }
+  return restore(raw, FP, sc.id, (p) => stageView(sc, p.tree, p.nodeId));
 }
 
+/** Written a moment after the view lands, so serialising the tree never competes with the transition. */
+let saveTimer = 0;
 function save(p: Position): void {
-  try {
-    window.localStorage.setItem(KEY, JSON.stringify(p));
-  } catch {
-    /* storage full or blocked: the game lives in memory */
-  }
+  window.clearTimeout(saveTimer);
+  saveTimer = window.setTimeout(() => {
+    try {
+      window.localStorage.setItem(KEY, pack(FP, p));
+    } catch {
+      /* storage full or blocked: the game lives in memory */
+    }
+  }, 900);
 }
 
 function fresh(): GameState {
@@ -78,15 +84,8 @@ function initial(): { state: GameState; persist: boolean } {
     }
     return { state: { tree, nodeId, view: stageView(sc, tree, nodeId) }, persist: false };
   }
-  const stored = load();
-  if (stored) {
-    try {
-      return { state: { ...stored, view: stageView(sc, stored.tree, stored.nodeId) }, persist: true };
-    } catch {
-      /* a tree from an older build: start over */
-    }
-  }
-  return { state: fresh(), persist: true };
+  // A reload resumes the game, but only a save this build can still play (fingerprint, node, options).
+  return { state: load() ?? fresh(), persist: true };
 }
 
 const sleep = (ms: number) => new Promise<void>((r) => window.setTimeout(r, ms));
@@ -168,21 +167,21 @@ export function useGame(): Game {
   }, []);
 
   const take = useCallback(
-    async (decisionId: string): Promise<boolean> => {
-      if (busy.current) return false;
+    async (decisionId: string): Promise<StepOutcome> => {
+      if (busy.current) return "superseded";
       busy.current = true;
       setPending(true);
       const from = live.current;
       const game = epoch.current;
       try {
         const [next] = await Promise.all([compute({ tree: from.tree, nodeId: from.nodeId }, decisionId), sleep(MIN_STEP_MS)]);
-        if (game !== epoch.current) return false;
-        if (boot.persist) save({ tree: next.tree, nodeId: next.nodeId });
+        if (game !== epoch.current) return "superseded";
         setState(next);
-        return true;
+        if (boot.persist) save({ tree: next.tree, nodeId: next.nodeId });
+        return "ok";
       } catch (err) {
         console.warn("[recon] decision failed", err);
-        return false;
+        return game !== epoch.current ? "superseded" : "failed";
       } finally {
         busy.current = false;
         setPending(false);
