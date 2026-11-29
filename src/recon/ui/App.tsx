@@ -106,7 +106,7 @@ export function App() {
         <ThreatsCloud node={node} onStress={(k) => run(() => stressTest(sc, tree, node.id, k))} />
         <main className="bx-center">
           {error && <p className="rc-blocked bx-error">{error}</p>}
-          <BubbleTree sc={sc} tree={tree} active={node.id} onSelect={select} onPreview={(id) => { setChanging(null); setPreview(id); }} onPreviewAt={(nid, id) => { select(nid); setPreview(id); }} onMore={() => { setChanging(null); setShowOptions(true); }} onOwn={() => { setChanging(null); setShowOwn(true); }} onContinue={() => onDecide(null)} compareSel={cmp} busy={busy} />
+          <BubbleTree sc={sc} tree={tree} active={node.id} onSelect={select} onPreview={(id) => { setChanging(null); setPreview(id); }} onPreviewAt={(nid, id) => { select(nid); setPreview(id); }} onMore={(nid) => { select(nid); setShowOptions(true); }} onOwn={(nid) => { select(nid); setShowOwn(true); }} onContinue={(nid) => run(() => decide(sc, tree, nid, null))} compareSel={cmp} busy={busy} />
         </main>
         <aside className="bx-right">
           <AnalysisCloud sc={sc} node={node} onPreview={(id) => { setChanging(null); setPreview(id); }} />

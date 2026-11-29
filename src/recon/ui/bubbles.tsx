@@ -54,9 +54,9 @@ export function BubbleTree(props: {
   onSelect: (id: string) => void;
   onPreview: (id: string) => void;
   onPreviewAt: (nodeId: string, id: string) => void;
-  onMore: () => void;
-  onOwn: () => void;
-  onContinue: () => void;
+  onMore: (at: string) => void;
+  onOwn: (at: string) => void;
+  onContinue: (at: string) => void;
   compareSel: string[];
   busy: boolean;
 }) {
@@ -78,9 +78,11 @@ export function BubbleTree(props: {
           out.push(vid);
         }
       }
-      for (const c of n.children) if (!taken.has(c)) out.push(c);
-      if (id === active) {
+      const cont = n.children.find((c) => tree.nodes[c].kind === "continue");
+      for (const c of n.children) if (!taken.has(c) && c !== cont) out.push(c);
+      if (n.children.length || id === active) {
         for (const k of ["own", "more", "cont"] as const) {
+          if (k === "cont" && cont) { out.push(cont); continue; }
           const vid = `${k}:${id}`;
           items[vid] = { id: vid, kind: k, at: id };
           out.push(vid);
@@ -99,7 +101,7 @@ export function BubbleTree(props: {
       let y: number;
       if (!ch.length) {
         y = slot;
-        slot += items[id].kind === "ghost" ? ROW * 0.72 : ROW;
+        slot += items[id].kind === "ghost" || (items[id].kind !== "node" && items[id].kind !== "next" && (items[id] as { at: string }).at !== active) ? ROW * 0.62 : ROW;
       }
       else {
         const ys = ch.map((c) => walk(c, depth + 1));
@@ -169,16 +171,16 @@ export function BubbleTree(props: {
             );
           if (it.kind === "own")
             return (
-              <button key={it.id} className="bt-bubble next own" style={{ left: p.x, top: p.y }} onClick={props.onOwn}>
+              <button key={it.id} className={`bt-bubble ${it.at === active ? "next" : "ghost"} own`} style={{ left: p.x, top: p.y }} onClick={() => props.onOwn(it.at)}>
                 <span className="bt-t">Write your own…</span>
               </button>
             );
           return it.kind === "more" ? (
-            <button key={it.id} className="bt-bubble next more" style={{ left: p.x, top: p.y }} onClick={props.onMore}>
+            <button key={it.id} className={`bt-bubble ${it.at === active ? "next" : "ghost"} more`} style={{ left: p.x, top: p.y }} onClick={() => props.onMore(it.at)}>
               <span className="bt-t">All options…</span>
             </button>
           ) : (
-            <button key={it.id} className="bt-bubble next cont" style={{ left: p.x, top: p.y }} onClick={props.onContinue} disabled={props.busy}>
+            <button key={it.id} className={`bt-bubble ${it.at === active ? "next" : "ghost"} cont`} style={{ left: p.x, top: p.y }} onClick={() => props.onContinue(it.at)} disabled={props.busy}>
               <span className="bt-t">{props.busy ? "Simulating…" : "Wait and see"}</span>
             </button>
           );

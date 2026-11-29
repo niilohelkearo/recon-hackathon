@@ -116,7 +116,7 @@
 .bx-drawer .rc-sit { overflow: visible; padding: var(--s-3) 0; }
 
 /* ghosts: options offered at a past decision point but not chosen */
-.bt-bubble.ghost { width: 78px; height: 78px; opacity: 0.38; border-style: dashed; border-color: rgba(255, 255, 255, 0.18); background: radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.02) 60%); }
+.bt-bubble.ghost { width: 66px; height: 66px; padding: 8px; opacity: 0.38; border-style: dashed; border-color: rgba(255, 255, 255, 0.18); background: radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.02) 60%); }
 .bt-bubble.ghost .bt-t { font-size: 10px; }
 .bt-bubble.ghost:hover { opacity: 0.85; }
 .bt-links path.ghost { stroke: rgba(138, 143, 152, 0.15); stroke-dasharray: 3 6; }
@@ -130,3 +130,4 @@
 .own-input { width: 100%; margin-top: 8px; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--line-strong); background: var(--panel-sunken); color: var(--text); font: inherit; font-size: var(--fs-sm); resize: vertical; }
 .own-input:focus { outline: none; border-color: var(--accent-line); }
 .own-matches { display: grid; gap: 8px; margin-top: 12px; }
+.bt-bubble.ghost.more, .bt-bubble.ghost.cont, .bt-bubble.ghost.own { width: 58px; height: 58px; }
