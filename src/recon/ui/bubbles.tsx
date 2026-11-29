@@ -323,7 +323,7 @@ export function PackageTray({ sc, node, pkg, busy, onRemove, onClear, onPlay }: 
         </div>
       )}
       {plan.excess > 0 && <p className="rc-small pkg-warn">Too many initiatives at once: execution capacity will be used up and projects are more likely to slip. Allowed, but not free.</p>}
-      <button className="rc-btn" disabled={busy || !plan.ok.length} onClick={onPlay}>{busy ? "Simulating…" : plan.ok.length > 1 ? `Play the quarter with ${plan.ok.length} decisions` : "Play the quarter"}</button>
+      <button className="rc-btn" disabled={busy || !plan.ok.length} onClick={onPlay}>{busy ? "Simulating…" : plan.ok.length > 1 ? `Make ${plan.ok.length} decisions` : "Make the decision"}</button>
     </div>
   );
 }
@@ -504,7 +504,7 @@ export function DecisionPopup(props: { sc: Scenario; node: TreeNode; id: string;
           </>
         ) : (
           <div className="pop-acts">
-            <button className="rc-btn" disabled={props.busy} onClick={() => props.onDecide(id)}>{props.busy ? "Simulating…" : props.changing ? "Use this decision instead" : "Decide and play the quarter"}</button>
+            <button className="rc-btn" disabled={props.busy} onClick={() => props.onDecide(id)}>{props.busy ? "Simulating…" : props.changing ? "Use this decision instead" : "Make the decision"}</button>
             {!props.changing && (
               <button className="rc-btn ghost" disabled={!props.pkg.includes(id) && props.pkg.length >= MAX_PACKAGE} onClick={() => props.onAdd(id)}>
                 {props.pkg.includes(id) ? "Remove from package" : props.pkg.length ? `Add to package (${props.pkg.length}/${MAX_PACKAGE})` : "Add to package"}
