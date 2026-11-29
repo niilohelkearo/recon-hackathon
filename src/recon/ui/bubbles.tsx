@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { pathTo, previewDecision, type Category, type OptionView, type Scenario, type Tree, type TreeNode } from "../engine";
 import { answer, blindSpots, PRESETS } from "./ask";
+import { matchDecisions } from "./freeText";
 import { Basis, CATEGORY, fmt } from "./panels";
 
 const COL = 210; // horizontal distance between quarters
@@ -44,7 +45,7 @@ export function topOptions(node: TreeNode): OptionView[] {
 type Item =
   | { id: string; kind: "node" }
   | { id: string; kind: "ghost" | "next"; at: string; opt: OptionView }
-  | { id: string; kind: "more" | "cont"; at: string };
+  | { id: string; kind: "more" | "own" | "cont"; at: string };
 
 export function BubbleTree(props: {
   sc: Scenario;
@@ -54,6 +55,7 @@ export function BubbleTree(props: {
   onPreview: (id: string) => void;
   onPreviewAt: (nodeId: string, id: string) => void;
   onMore: () => void;
+  onOwn: () => void;
   onContinue: () => void;
   compareSel: string[];
   busy: boolean;
@@ -78,7 +80,7 @@ export function BubbleTree(props: {
       }
       for (const c of n.children) if (!taken.has(c)) out.push(c);
       if (id === active) {
-        for (const k of ["more", "cont"] as const) {
+        for (const k of ["own", "more", "cont"] as const) {
           const vid = `${k}:${id}`;
           items[vid] = { id: vid, kind: k, at: id };
           out.push(vid);
@@ -163,6 +165,12 @@ export function BubbleTree(props: {
               >
                 {it.opt.suggested && it.kind === "next" && <span className="bt-q">Suggested</span>}
                 <span className="bt-t">{it.opt.title}</span>
+              </button>
+            );
+          if (it.kind === "own")
+            return (
+              <button key={it.id} className="bt-bubble next own" style={{ left: p.x, top: p.y }} onClick={props.onOwn}>
+                <span className="bt-t">Write your own…</span>
               </button>
             );
           return it.kind === "more" ? (
@@ -360,17 +368,32 @@ export function OptionsPopup({ options, onPick, onClose, title }: { options: Opt
   );
 }
 
-/** Small card for the selected node: change it (with replay) or compare. */
-export function Inspector({ sc, node, onChange, onCompare, cmpOn }: { sc: Scenario; node: TreeNode; onChange: () => void; onCompare: () => void; cmpOn: boolean }) {
-  if (node.kind === "root") return <div className="insp"><b>{sc.company} · starting point</b><span className="rc-small rc-muted">Pick a glowing bubble to make the first decision.</span></div>;
+/** Write your own decision: free text is matched to the closest modelled decisions; the user picks one to preview. */
+export function OwnDecisionPopup({ sc, options, onPick, onClose }: { sc: Scenario; options: OptionView[]; onPick: (id: string) => void; onClose: () => void }) {
+  const [text, setText] = useState("");
+  const [done, setDone] = useState(false);
+  const matches = done ? matchDecisions(sc, options, text) : [];
   return (
-    <div className="insp">
-      <span className="rc-small rc-muted">Selected</span>
-      <b>{shortTitle(sc, node)}</b>
-      {node.notes.map((t) => <span key={t} className="rc-note rc-small">{t}</span>)}
-      <div className="insp-a">
-        <button className="rc-link" onClick={onChange}>Try another decision here</button>
-        <button className={`rc-link ${cmpOn ? "on" : ""}`} onClick={onCompare}>{cmpOn ? "Selected for compare" : "Compare"}</button>
+    <div className="pop-back" onClick={onClose}>
+      <div className="pop" onClick={(e) => e.stopPropagation()}>
+        <div className="rc-insight-top"><b>Write your own decision</b><button className="rc-link" onClick={onClose}>Close</button></div>
+        <p className="rc-small rc-muted">Describe the move in your own words (English or Finnish). ReCon maps it to the closest decision it can simulate and shows the mapping before anything runs.</p>
+        <form onSubmit={(e) => { e.preventDefault(); setDone(true); }}>
+          <textarea className="own-input" rows={3} value={text} onChange={(e) => { setText(e.target.value); setDone(false); }} placeholder="e.g. Hire a local country manager who knows the Finnish market" autoFocus />
+          <button className="rc-btn" type="submit" disabled={text.trim().length < 3}>Find the matching decision</button>
+        </form>
+        {done && !matches.length && <p className="rc-blocked">No modelled decision matches this yet. Try other words, or pick from All options.</p>}
+        {matches.length > 0 && (
+          <div className="own-matches">
+            <span className="rc-small rc-muted">Closest decisions the simulation can run:</span>
+            {matches.map((o) => (
+              <button key={o.id} className={`opt-bubble c-${o.category} ${o.feasible ? "" : "blocked"}`} onClick={() => onPick(o.id)}>
+                <span className="opt-t">{o.title}</span>
+                <span className="opt-s">{o.feasible ? o.summary : o.blockedBy[0]}</span>
+              </button>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

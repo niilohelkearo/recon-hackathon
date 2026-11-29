@@ -40,7 +40,7 @@
 .bt-bubble.next { width: 104px; height: 104px; border-style: dashed; border-color: var(--accent-line); opacity: 0.92;
   background: radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.14), rgba(255, 106, 26, 0.05) 55%, rgba(0, 0, 0, 0.15)); }
 .bt-bubble.next:hover { opacity: 1; box-shadow: 0 0 26px rgba(255, 106, 26, 0.35); }
-.bt-bubble.more, .bt-bubble.cont { width: 78px; height: 78px; border-color: var(--line-strong); }
+.bt-bubble.more, .bt-bubble.cont, .bt-bubble.own { width: 78px; height: 78px; border-color: var(--line-strong); }
 .bt-bubble.cmp { outline: 2px solid var(--green); outline-offset: 3px; }
 .bt-bubble.k-stress { border-color: var(--red-line); }
 .bt-bubble.c-people { --tint: 143, 184, 224; } .bt-bubble.c-language { --tint: 195, 166, 230; } .bt-bubble.c-legal { --tint: 224, 207, 135; }
@@ -126,3 +126,7 @@
 .kim ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 6px; font-size: var(--fs-sm); color: var(--text-2); }
 .kim-k { display: inline-block; min-width: 74px; margin-right: 6px; font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
 .kim .k-risk .kim-k { color: var(--red); } .kim .k-tension .kim-k { color: var(--amber); } .kim .k-blind.spot .kim-k { color: var(--red); }
+
+.own-input { width: 100%; margin-top: 8px; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--line-strong); background: var(--panel-sunken); color: var(--text); font: inherit; font-size: var(--fs-sm); resize: vertical; }
+.own-input:focus { outline: none; border-color: var(--accent-line); }
+.own-matches { display: grid; gap: 8px; margin-top: 12px; }

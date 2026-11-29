@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { changeDecision, decide, newTree, optionsAt, pathTo, stressTest, type Tree } from "../engine";
 import { thansenFinland as sc } from "../scenarios/thansen-finland";
-import { AnalysisCloud, AskAI, BubbleTree, DecisionPopup, Inspector, OptionsPopup, ThreatsCloud } from "./bubbles";
+import { AnalysisCloud, AskAI, BubbleTree, DecisionPopup, OptionsPopup, OwnDecisionPopup, ThreatsCloud } from "./bubbles";
 import { ComparePanel, DataSources, Situation } from "./panels";
 
 const KEY = "recon.night-final.tree.v1";
@@ -43,6 +43,7 @@ export function App() {
   const [cmp, setCmp] = useState<string[]>([]);
   const [showCmp, setShowCmp] = useState(false);
   const [showData, setShowData] = useState(false);
+  const [showOwn, setShowOwn] = useState(false);
 
   useEffect(() => save(tree), [tree]);
   const node = tree.nodes[selected] ?? tree.nodes[tree.rootId];
@@ -97,15 +98,15 @@ export function App() {
       <header className="bx-top">
         <span className="rc-brand">ReCon</span>
         <span className="rc-grow" />
+        {node.parentId && <button className={`rc-link ${cmp.includes(node.id) ? "on" : ""}`} onClick={() => toggleCmp(node.id)}>{cmp.includes(node.id) ? "Pick another bubble to compare" : "Compare"}</button>}
         <button className="rc-btn ghost small" onClick={() => setShowData(true)}>Data</button>
         <button className="rc-link" onClick={reset}>New game</button>
       </header>
       <div className="bx-body">
         <ThreatsCloud node={node} onStress={(k) => run(() => stressTest(sc, tree, node.id, k))} />
         <main className="bx-center">
-          <Inspector sc={sc} node={node} onChange={() => { setChanging(node.id); setShowOptions(true); }} onCompare={() => toggleCmp(node.id)} cmpOn={cmp.includes(node.id)} />
           {error && <p className="rc-blocked bx-error">{error}</p>}
-          <BubbleTree sc={sc} tree={tree} active={node.id} onSelect={select} onPreview={(id) => { setChanging(null); setPreview(id); }} onPreviewAt={(nid, id) => { select(nid); setPreview(id); }} onMore={() => { setChanging(null); setShowOptions(true); }} onContinue={() => onDecide(null)} compareSel={cmp} busy={busy} />
+          <BubbleTree sc={sc} tree={tree} active={node.id} onSelect={select} onPreview={(id) => { setChanging(null); setPreview(id); }} onPreviewAt={(nid, id) => { select(nid); setPreview(id); }} onMore={() => { setChanging(null); setShowOptions(true); }} onOwn={() => { setChanging(null); setShowOwn(true); }} onContinue={() => onDecide(null)} compareSel={cmp} busy={busy} />
         </main>
         <aside className="bx-right">
           <AnalysisCloud sc={sc} node={node} onPreview={(id) => { setChanging(null); setPreview(id); }} />
@@ -122,6 +123,7 @@ export function App() {
           onClose={() => { setShowOptions(false); setChanging(null); }}
         />
       )}
+      {showOwn && !preview && <OwnDecisionPopup sc={sc} options={options} onPick={(id) => { setShowOwn(false); setPreview(id); }} onClose={() => setShowOwn(false)} />}
       {preview && <DecisionPopup sc={sc} node={base} id={preview} busy={busy} changing={Boolean(changingNode)} onDecide={onDecide} onClose={() => setPreview(null)} />}
       {showCmp && cmp.length === 2 && <ComparePanel sc={sc} tree={tree} a={cmp[0]} b={cmp[1]} onClose={() => { setShowCmp(false); setCmp([]); }} />}
       {showData && (
