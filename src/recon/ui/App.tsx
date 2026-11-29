@@ -96,10 +96,7 @@ export function App() {
     <div className="bx-app">
       <header className="bx-top">
         <span className="rc-brand">ReCon</span>
-        <div className="bx-question">
-          <span className="rc-muted rc-small">{sc.company} · strategic question</span>
-          <b>{sc.question}</b>
-        </div>
+        <span className="rc-grow" />
         <button className="rc-btn ghost small" onClick={() => setShowData(true)}>Data</button>
         <button className="rc-link" onClick={reset}>New game</button>
       </header>
