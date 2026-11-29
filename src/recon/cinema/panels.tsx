@@ -56,11 +56,18 @@ function Row({ as = "div", className, children }: { as?: "div" | "li" | "section
 /* ───────────────────────────── small parts ───────────────────────────── */
 
 /**
- * Keys pressed inside a panel or the drawer stay there: the stage listens for ←/→/Enter on the window
- * to turn the carousel and commit a decision, and typing a question must never do that.
+ * The stage listens on the window for ←/→ (turn the carousel) and Enter (take the front option).
+ * Only two kinds of key press are kept from it: anything typed into a text field, and Enter/Space
+ * that activates a button or link here. Everything else bubbles, so after opening a threat row or
+ * sending a question the arrow keys still turn the carousel.
  */
 function keepKeys(e: KeyboardEvent<HTMLElement>) {
-  if (e.key !== "Escape" && e.key !== "Tab") e.stopPropagation();
+  if (e.key === "Escape" || e.key === "Tab") return;
+  const t = e.target as HTMLElement | null;
+  if (!t?.closest) return;
+  const typing = !!t.closest("input, textarea, select, [contenteditable='true']");
+  const activating = (e.key === "Enter" || e.key === " ") && !!t.closest("button, a, [role='button']");
+  if (typing || activating) e.stopPropagation();
 }
 
 const cls = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(" ");

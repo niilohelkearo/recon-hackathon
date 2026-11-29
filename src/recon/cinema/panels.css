@@ -41,7 +41,7 @@
 
 .cx-panel ::selection,
 .cx-drawer ::selection {
-  background: rgba(255, 107, 0, 0.38);
+  background: rgba(255, 255, 255, 0.26);
   color: #ffffff;
 }
 
@@ -1037,7 +1037,7 @@
 }
 
 .cx-source-meta a:hover {
-  text-decoration-color: var(--cx-accent);
+  text-decoration-color: #ffffff;
 }
 
 @media (prefers-reduced-motion: reduce) {
