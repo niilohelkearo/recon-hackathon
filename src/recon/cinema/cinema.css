@@ -126,6 +126,10 @@ body {
   opacity: 0.86;
 }
 
+.cx-ent[data-live] .cx-cloud:hover .cx-label {
+  opacity: 1;
+}
+
 .cx-ent[data-role="top"] .cx-label {
   transform: translate3d(0, 0, 0) scale(1.38);
 }
@@ -318,6 +322,18 @@ body {
 
 .cx-data[aria-expanded="true"]::after {
   opacity: 1;
+}
+
+/* The chrome arrives softly too: nothing on the stage just appears. */
+@keyframes cx-arrive {
+  from {
+    opacity: 0;
+  }
+}
+
+.cx-arrow,
+.cx-quiet {
+  animation: cx-arrive 1400ms var(--cx-ease-out) 500ms backwards;
 }
 
 .cx-arrow:focus-visible,
