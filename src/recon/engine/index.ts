@@ -6,5 +6,6 @@ export { analyse, coverage, recordsLine, startOptions } from "./analyst";
 export { chooseReaction, detectTensions, reactionGain } from "./actors";
 export { newTree, decide, changeDecision, stressTest, compare, pathTo, optionsAt, idsOf, type Comparison } from "./tree";
 export { previewDecision, type Preview } from "./preview";
-export { stageView } from "./stage";
+export { stageView, PAST_RUNS, PREVIEW_RUNS } from "./stage";
+export { worldViewFit, worldViewShares, raisesThreat, linkWorldViews, type SampleRun, type ThreatRef } from "./worldviews";
 export type * from "./stageTypes";

@@ -1,6 +1,7 @@
 // Scenario: Thansen (Danish auto-parts retailer, 172 stores in DK/NO/SE) considers entering Finland.
 // The entry is hypothetical. Public facts carry their source; internal leadership records are SYNTHETIC.
-import type { ActorDef, DecisionDef, EventDef, Scenario, VarDef, WorldState } from "../engine/types";
+import type { ActorDef, DecisionDef, EventDef, Scenario, VarDef, WorldState, WorldViewDef } from "../engine/types";
+import type { Friction } from "../engine/stageTypes";
 
 const cap = (id: string, label: string, hint: string): VarDef => ({ id, label, group: "capabilities", scale: 10, min: 0, max: 100, digits: 0, goodUp: true, hint });
 const org = (id: string, label: string, hint: string, goodUp?: boolean): VarDef => ({ id, label, group: "organisation", scale: 10, min: 0, max: 100, digits: 0, goodUp, hint });
@@ -257,7 +258,7 @@ const decisions: DecisionDef[] = [
 
 const actors: ActorDef[] = [
   {
-    id: "board", name: "Board and owners", role: "Approves capital", group: "internal", influence: 0.9, threshold: 0.5,
+    id: "board", stakeholder: "leadership", name: "Board and owners", role: "Approves capital", group: "internal", influence: 0.9, threshold: 0.5,
     incentives: { ebitQ: 1, cumCash: 0.3 }, targets: { cumCash: { gte: -8 } }, topics: ["cash_budget"],
     incentiveNote: "Group profit and cash within the entry budget",
     reactions: [
@@ -267,7 +268,7 @@ const actors: ActorDef[] = [
     ],
   },
   {
-    id: "cfo", name: "CFO", role: "Group finance", group: "internal", influence: 0.7, threshold: 0.6,
+    id: "cfo", stakeholder: "leadership", name: "CFO", role: "Group finance", group: "internal", influence: 0.7, threshold: 0.6,
     incentives: { ebitQ: 1, grossMarginPct: 0.6 }, targets: { ebitQ: { gte: -0.25 } }, topics: ["cash_budget"],
     incentiveNote: "Group EBIT and gross margin",
     reactions: [
@@ -276,7 +277,7 @@ const actors: ActorDef[] = [
     ],
   },
   {
-    id: "nordic_mgmt", name: "Nordic management", role: "Runs the Swedish rollout; owns Finland today", group: "internal", influence: 0.8, threshold: 0.6,
+    id: "nordic_mgmt", stakeholder: "leadership", name: "Nordic management", role: "Runs the Swedish rollout; owns Finland today", group: "internal", influence: 0.8, threshold: 0.6,
     incentives: { nordicControl: 1, swedenProgress: 1.2 }, targets: { swedenProgress: { gte: 80 }, nordicControl: { gte: 50 } }, topics: ["resource_strain", "decision_rights"],
     incentiveNote: "The Swedish rollout target and control over Nordic decisions",
     reactions: [
@@ -286,7 +287,7 @@ const actors: ActorDef[] = [
     ],
   },
   {
-    id: "fi_cm", name: "Finnish country manager", role: "Leads Finland (once hired)", group: "internal", influence: 0.6, threshold: 0.5, active: false,
+    id: "fi_cm", stakeholder: "leadership", name: "Finnish country manager", role: "Leads Finland (once hired)", group: "internal", influence: 0.6, threshold: 0.5, active: false,
     incentives: { revenueQ: 1, fiAutonomy: 1 }, targets: { fiAutonomy: { gte: 45 } }, topics: ["local_org", "decision_rights"],
     incentiveNote: "Finnish revenue and own decision rights",
     reactions: [
@@ -296,7 +297,7 @@ const actors: ActorDef[] = [
     ],
   },
   {
-    id: "sales", name: "Sales team", role: "Store and trade sellers", group: "internal", influence: 0.5, threshold: 0.3,
+    id: "sales", stakeholder: "employees", name: "Sales team", role: "Store and trade sellers", group: "internal", influence: 0.5, threshold: 0.3,
     incentives: { salesAttainment: 1, grossMarginPct: 0.2 }, targets: { salesAttainment: { gte: 95 } }, topics: ["incentives"],
     incentiveNote: "Bonus on sales volume vs. target",
     reactions: [
@@ -305,7 +306,7 @@ const actors: ActorDef[] = [
     ],
   },
   {
-    id: "logistics", name: "Nordic logistics", role: "Runs the shared Swedish DC", group: "internal", influence: 0.5, threshold: 0.4,
+    id: "logistics", stakeholder: "employees", name: "Nordic logistics", role: "Runs the shared Swedish DC", group: "internal", influence: 0.5, threshold: 0.4,
     incentives: { homeService: 1 }, targets: { homeService: { gte: 95 } }, topics: ["logistics"],
     incentiveNote: "Service level to the home-market stores",
     reactions: [
@@ -313,7 +314,7 @@ const actors: ActorDef[] = [
     ],
   },
   {
-    id: "motonet", name: "Motonet", role: "Finnish market leader", group: "external", influence: 0.9, threshold: 0.5,
+    id: "motonet", stakeholder: "competitors", name: "Motonet", role: "Finnish market leader", group: "external", influence: 0.9, threshold: 0.5,
     incentives: { motonetShare: 1, motonetStaffLoss: -0.3 }, topics: ["competitive_price"],
     incentiveNote: "Market share in its core regions",
     reactions: [
@@ -323,50 +324,99 @@ const actors: ActorDef[] = [
     ],
   },
   {
-    id: "biltema", name: "Biltema", role: "Low-price competitor", group: "external", influence: 0.6, threshold: 0.6,
+    id: "biltema", stakeholder: "competitors", name: "Biltema", role: "Low-price competitor", group: "external", influence: 0.6, threshold: 0.6,
     incentives: { biltemaShare: 1 }, topics: ["competitive_price"], incentiveNote: "Market share as the price leader",
     reactions: [{ id: "match", label: "Match prices on comparable items", cost: 0.15, effects: [{ path: "competitivePressure", value: [5, 10] }, { path: "biltemaDefense", value: 0.3 }, { path: "priceIndex", value: 1 }], topics: ["competitive_price"], signal: "Biltema price tags on comparable items move to Thansen's level" }],
   },
   {
-    id: "workshops", name: "Independent workshops", role: "Trade (B2B) customers, modelled as a group", group: "external", influence: 0.5, threshold: 0,
+    id: "workshops", stakeholder: "customers", name: "Independent workshops", role: "Trade (B2B) customers, modelled as a group", group: "external", influence: 0.5, threshold: 0,
     incentives: {}, topics: ["b2b"], incentiveNote: "Parts availability, Finnish service and credit terms",
     reactions: [
       { id: "trial", label: "Trial Thansen as a parts supplier", gainFrom: "workshopValue", when: [{ has: "b2b" }], effects: [{ path: "b2bAccounts", value: [20, 40] }], topics: ["b2b", "language"], signal: "Trade accounts opened per month" },
     ],
   },
   {
-    id: "pam", name: "Service union PAM", role: "Retail employees' union", group: "external", influence: 0.5, threshold: 0.5,
+    id: "pam", stakeholder: "employees", name: "Service union PAM", role: "Retail employees' union", group: "external", influence: 0.5, threshold: 0.5,
     incentives: { tesCoverage: 1 }, targets: { tesCoverage: { gte: 80 } }, topics: ["labour_law"], incentiveNote: "Collective-agreement coverage and secure jobs",
     reactions: [{ id: "campaign", label: "Public campaign about agency staff and terms of employment", gainFrom: "pamLeverage", cost: 0.3, cooldown: 3, when: [{ path: "headcount", gte: 10 }, { lacks: "tes" }], effects: [{ path: "customerTrust", value: [-10, -6] }, { path: "talentAccess", value: -6 }], topics: ["labour_law"], signal: "PAM newsletters and social posts mention Thansen" }],
   },
   {
-    id: "landlords", name: "Retail-park landlords", role: "Lease new units (group)", group: "external", influence: 0.4, threshold: 0,
+    id: "landlords", stakeholder: "partners", name: "Retail-park landlords", role: "Lease new units (group)", group: "external", influence: 0.4, threshold: 0,
     incentives: { rentLevel: 1 }, topics: ["footprint"], incentiveNote: "Rent level of new leases",
     reactions: [{ id: "raise_rent", label: "Raise asking rents for new units", cost: 0.9, cooldown: 4, when: [{ path: "stores", gte: 4 }], effects: [{ path: "rentLevel", value: [5, 10] }], topics: ["footprint"], signal: "Asking rents in retail parks where Thansen looks for units" }],
   },
 ];
 
 const events: EventDef[] = [
-  { id: "hard_winter", title: "Early, hard winter lifts tyre and battery demand", rate: 0.35, basis: "assumption", when: [{ path: "winterQuarter", gte: 1 }], effects: [{ path: "eventDemand", value: [0.08, 0.15] }], topics: ["demand"], source: undefined, signal: "Traficom winter-tyre period (Nov–Mar) starts with snow" },
-  { id: "tes_round", title: "Commerce TES pay increase", rate: 0.25, basis: "empirical", source: "the annual commerce pay round (PAM pay tables 2026–27)", when: [{ path: "headcount", gte: 10 }], effects: [{ path: "wageMult", value: [0.02, 0.035] }], topics: ["labour_law"] },
-  { id: "safety_notice", title: "Authority requires Finnish and Swedish safety information on products", rate: 0.2, basis: "assumption", when: [{ lacks: "finnish_cx" }, { path: "stores", gte: 1 }], effects: [{ path: "oneOffQ", value: [0.15, 0.3] }, { path: "customerTrust", value: -4 }, { path: "decisionSpeed", value: -3 }], topics: ["language", "regulatory_product"], signal: "Customer complaints about English-only labels" },
-  { id: "supplier_delay", title: "Supplier delays to the Nordic DC", rate: 0.1, basis: "assumption", effects: [{ path: "customerExperience", value: -5 }], topics: ["logistics"] },
-  { id: "slowdown", title: "Consumer spending slows", rate: 0.08, basis: "assumption", effects: [{ path: "eventDemand", value: -0.06 }], topics: ["demand"] },
+  { id: "hard_winter", stakeholder: "customers", title: "Early, hard winter lifts tyre and battery demand", rate: 0.35, basis: "assumption", when: [{ path: "winterQuarter", gte: 1 }], effects: [{ path: "eventDemand", value: [0.08, 0.15] }], topics: ["demand"], source: undefined, signal: "Traficom winter-tyre period (Nov–Mar) starts with snow" },
+  { id: "tes_round", stakeholder: "employees", title: "Commerce TES pay increase", rate: 0.25, basis: "empirical", source: "the annual commerce pay round (PAM pay tables 2026–27)", when: [{ path: "headcount", gte: 10 }], effects: [{ path: "wageMult", value: [0.02, 0.035] }], topics: ["labour_law"] },
+  { id: "safety_notice", stakeholder: "authorities", title: "Authority requires Finnish and Swedish safety information on products", rate: 0.2, basis: "assumption", when: [{ lacks: "finnish_cx" }, { path: "stores", gte: 1 }], effects: [{ path: "oneOffQ", value: [0.15, 0.3] }, { path: "customerTrust", value: -4 }, { path: "decisionSpeed", value: -3 }], topics: ["language", "regulatory_product"], signal: "Customer complaints about English-only labels" },
+  { id: "supplier_delay", stakeholder: "suppliers", title: "Supplier delays to the Nordic DC", rate: 0.1, basis: "assumption", effects: [{ path: "customerExperience", value: -5 }], topics: ["logistics"] },
+  { id: "slowdown", stakeholder: "customers", title: "Consumer spending slows", rate: 0.08, basis: "assumption", effects: [{ path: "eventDemand", value: -0.06 }], topics: ["demand"] },
   // Package overload: never fires on its own (rate 0); the engine rolls it when a package exceeds capacity.
-  { id: "too_many", title: "Too many initiatives at once: projects slip", rate: 0, basis: "model", effects: [{ path: "customerExperience", value: [-6, -3] }, { path: "oneOffQ", value: [0.05, 0.12] }, { path: "executionCapacity", value: [-8, -4] }, { path: "alignment", value: -3 }], topics: ["resource_strain"], signal: "Launch dates slip; the same few people own several projects" },
+  { id: "too_many", stakeholder: "leadership", title: "Too many initiatives at once: projects slip", rate: 0, basis: "model", effects: [{ path: "customerExperience", value: [-6, -3] }, { path: "oneOffQ", value: [0.05, 0.12] }, { path: "executionCapacity", value: [-8, -4] }, { path: "alignment", value: -3 }], topics: ["resource_strain"], signal: "Launch dates slip; the same few people own several projects" },
   // ---- wild cards: rare, high-impact, always assumptions (rates are judgement, not data)
-  { id: "wc_motonet_sold", wildcard: true, title: "Motonet is acquired by a foreign retailer with deep pockets", rate: 0.02, basis: "assumption", why: "Nordic retail keeps consolidating and Motonet is privately owned", effects: [{ path: "competitivePressure", value: [15, 25] }, { path: "motonetDefense", value: 0.6 }, { path: "talentAccess", value: -4 }], topics: ["competitive_price"], signal: "News of a strategic review by Motonet's owners" },
-  { id: "wc_supplier_bankrupt", wildcard: true, title: "A key parts supplier goes bankrupt", rate: 0.02, basis: "assumption", why: "Parts distribution runs on thin margins and a few suppliers cover many lines", effects: [{ path: "customerExperience", value: [-10, -6] }, { path: "oneOffQ", value: [0.1, 0.2] }], topics: ["logistics"], signal: "A supplier asks for prepayment or stretches delivery times" },
-  { id: "wc_data_breach", wildcard: true, title: "Loyalty-programme data breach", rate: 0.015, basis: "assumption", why: "A new market means new systems and partners handling customer data", when: [{ path: "stores", gte: 1 }], effects: [{ path: "customerTrust", value: [-14, -8] }, { path: "oneOffQ", value: 0.15 }, { path: "decisionSpeed", value: -4 }], topics: ["data_privacy"], signal: "Phishing aimed at members; unusual logins to the loyalty system" },
-  { id: "wc_kkv", wildcard: true, title: "Competition authority (KKV) examines aggressive price campaigns", rate: 0.02, basis: "assumption", why: "Below-market pricing by a newcomer can draw complaints from incumbents", when: [{ path: "priceIndex", lte: 97 }], effects: [{ path: "oneOffQ", value: 0.1 }, { path: "decisionSpeed", value: -6 }, { path: "priceIndex", value: 3 }, { path: "boardConfidence", value: -4 }], topics: ["competition_law"], signal: "Incumbents publicly question Thansen's prices" },
-  { id: "wc_se_strike", wildcard: true, title: "Logistics strike in Sweden stops the shared DC", rate: 0.03, basis: "assumption", why: "Swedish transport unions have struck before; Finland depends on one DC", effects: [{ path: "customerExperience", value: [-12, -8] }, { path: "eventDemand", value: -0.04 }], topics: ["logistics", "labour_law"], signal: "Strike notices from Swedish transport unions" },
-  { id: "wc_tariffs", wildcard: true, title: "EU tariffs on imported parts raise purchase costs", rate: 0.02, basis: "assumption", why: "Trade disputes increasingly reach car parts and batteries", effects: [{ path: "oneOffQ", value: [0.1, 0.2] }, { path: "priceIndex", value: 2 }, { path: "customerTrust", value: -2 }], topics: ["trade_policy"], signal: "EU trade defence cases on car parts or batteries" },
-  { id: "wc_mild_winter", wildcard: true, title: "Exceptionally mild winter: tyre and battery demand collapses", rate: 0.04, basis: "assumption", why: "Winters vary a lot; the business plan counts on a normal one", when: [{ path: "winterQuarter", gte: 1 }], effects: [{ path: "eventDemand", value: [-0.14, -0.08] }], topics: ["demand"], signal: "Long-range forecast: warm, snowless start of winter" },
-  { id: "wc_cyber", wildcard: true, title: "Cyber attack takes the webshop down for weeks", rate: 0.03, basis: "assumption", why: "Retail webshops are frequent ransomware targets", when: [{ has: "online" }], effects: [{ path: "customerTrust", value: [-10, -6] }, { path: "oneOffQ", value: 0.2 }, { path: "awareness", value: -3 }], topics: ["online", "data_privacy"], signal: "Failed login spikes; warnings from the hosting provider" },
-  { id: "wc_sweden_crisis", wildcard: true, title: "The Swedish rollout hits a crisis and absorbs the group's cash and people", rate: 0.03, basis: "assumption", why: "Two country entries at once compete for the same people and money", effects: [{ path: "swedenProgress", value: [-25, -15] }, { path: "executionCapacity", value: [-16, -10] }, { path: "boardConfidence", value: -6 }], topics: ["resource_strain", "cash_budget"], signal: "Swedish store openings slip behind plan" },
-  { id: "wc_key_person", wildcard: true, title: "A key person at the Danish HQ leaves", rate: 0.03, basis: "assumption", why: "Few people hold the know-how for new-market openings", effects: [{ path: "decisionSpeed", value: [-10, -6] }, { path: "alignment", value: -5 }, { path: "executionCapacity", value: -5 }], topics: ["key_people"], signal: "Senior expansion staff on LinkedIn 'open to work'" },
-  { id: "wc_fleet_lost", wildcard: true, title: "A large fleet customer goes to a competitor", rate: 0.03, basis: "assumption", why: "Fleet deals are concentrated and incumbents defend them hard", when: [{ has: "b2b" }], effects: [{ path: "b2bAccounts", value: [-30, -15] }, { path: "customerTrust", value: -2 }], topics: ["b2b"], signal: "A fleet customer asks for a price review" },
-  { id: "wc_lease", wildcard: true, title: "A landlord refuses to renew a store lease", rate: 0.02, basis: "assumption", why: "Retail-park owners may prefer an incumbent tenant", when: [{ path: "stores", gte: 2 }], effects: [{ path: "stores", value: -1 }, { path: "oneOffQ", value: 0.25 }], topics: ["footprint"], signal: "Landlord delays the lease renewal talks" },
+  { id: "wc_motonet_sold", stakeholder: "competitors", wildcard: true, title: "Motonet is acquired by a foreign retailer with deep pockets", rate: 0.02, basis: "assumption", why: "Nordic retail keeps consolidating and Motonet is privately owned", effects: [{ path: "competitivePressure", value: [15, 25] }, { path: "motonetDefense", value: 0.6 }, { path: "talentAccess", value: -4 }], topics: ["competitive_price"], signal: "News of a strategic review by Motonet's owners" },
+  { id: "wc_supplier_bankrupt", stakeholder: "suppliers", wildcard: true, title: "A key parts supplier goes bankrupt", rate: 0.02, basis: "assumption", why: "Parts distribution runs on thin margins and a few suppliers cover many lines", effects: [{ path: "customerExperience", value: [-10, -6] }, { path: "oneOffQ", value: [0.1, 0.2] }], topics: ["logistics"], signal: "A supplier asks for prepayment or stretches delivery times" },
+  { id: "wc_data_breach", stakeholder: "customers", wildcard: true, title: "Loyalty-programme data breach", rate: 0.015, basis: "assumption", why: "A new market means new systems and partners handling customer data", when: [{ path: "stores", gte: 1 }], effects: [{ path: "customerTrust", value: [-14, -8] }, { path: "oneOffQ", value: 0.15 }, { path: "decisionSpeed", value: -4 }], topics: ["data_privacy"], signal: "Phishing aimed at members; unusual logins to the loyalty system" },
+  { id: "wc_kkv", stakeholder: "authorities", wildcard: true, title: "Competition authority (KKV) examines aggressive price campaigns", rate: 0.02, basis: "assumption", why: "Below-market pricing by a newcomer can draw complaints from incumbents", when: [{ path: "priceIndex", lte: 97 }], effects: [{ path: "oneOffQ", value: 0.1 }, { path: "decisionSpeed", value: -6 }, { path: "priceIndex", value: 3 }, { path: "boardConfidence", value: -4 }], topics: ["competition_law"], signal: "Incumbents publicly question Thansen's prices" },
+  { id: "wc_se_strike", stakeholder: "partners", wildcard: true, title: "Logistics strike in Sweden stops the shared DC", rate: 0.03, basis: "assumption", why: "Swedish transport unions have struck before; Finland depends on one DC", effects: [{ path: "customerExperience", value: [-12, -8] }, { path: "eventDemand", value: -0.04 }], topics: ["logistics", "labour_law"], signal: "Strike notices from Swedish transport unions" },
+  { id: "wc_tariffs", stakeholder: "authorities", wildcard: true, title: "EU tariffs on imported parts raise purchase costs", rate: 0.02, basis: "assumption", why: "Trade disputes increasingly reach car parts and batteries", effects: [{ path: "oneOffQ", value: [0.1, 0.2] }, { path: "priceIndex", value: 2 }, { path: "customerTrust", value: -2 }], topics: ["trade_policy"], signal: "EU trade defence cases on car parts or batteries" },
+  { id: "wc_mild_winter", stakeholder: "customers", wildcard: true, title: "Exceptionally mild winter: tyre and battery demand collapses", rate: 0.04, basis: "assumption", why: "Winters vary a lot; the business plan counts on a normal one", when: [{ path: "winterQuarter", gte: 1 }], effects: [{ path: "eventDemand", value: [-0.14, -0.08] }], topics: ["demand"], signal: "Long-range forecast: warm, snowless start of winter" },
+  { id: "wc_cyber", stakeholder: "customers", wildcard: true, title: "Cyber attack takes the webshop down for weeks", rate: 0.03, basis: "assumption", why: "Retail webshops are frequent ransomware targets", when: [{ has: "online" }], effects: [{ path: "customerTrust", value: [-10, -6] }, { path: "oneOffQ", value: 0.2 }, { path: "awareness", value: -3 }], topics: ["online", "data_privacy"], signal: "Failed login spikes; warnings from the hosting provider" },
+  { id: "wc_sweden_crisis", stakeholder: "leadership", wildcard: true, title: "The Swedish rollout hits a crisis and absorbs the group's cash and people", rate: 0.03, basis: "assumption", why: "Two country entries at once compete for the same people and money", effects: [{ path: "swedenProgress", value: [-25, -15] }, { path: "executionCapacity", value: [-16, -10] }, { path: "boardConfidence", value: -6 }], topics: ["resource_strain", "cash_budget"], signal: "Swedish store openings slip behind plan" },
+  { id: "wc_key_person", stakeholder: "leadership", wildcard: true, title: "A key person at the Danish HQ leaves", rate: 0.03, basis: "assumption", why: "Few people hold the know-how for new-market openings", effects: [{ path: "decisionSpeed", value: [-10, -6] }, { path: "alignment", value: -5 }, { path: "executionCapacity", value: -5 }], topics: ["key_people"], signal: "Senior expansion staff on LinkedIn 'open to work'" },
+  { id: "wc_fleet_lost", stakeholder: "customers", wildcard: true, title: "A large fleet customer goes to a competitor", rate: 0.03, basis: "assumption", why: "Fleet deals are concentrated and incumbents defend them hard", when: [{ has: "b2b" }], effects: [{ path: "b2bAccounts", value: [-30, -15] }, { path: "customerTrust", value: -2 }], topics: ["b2b"], signal: "A fleet customer asks for a price review" },
+  { id: "wc_lease", stakeholder: "partners", wildcard: true, title: "A landlord refuses to renew a store lease", rate: 0.02, basis: "assumption", why: "Retail-park owners may prefer an incumbent tenant", when: [{ path: "stores", gte: 2 }], effects: [{ path: "stores", value: -1 }, { path: "oneOffQ", value: 0.25 }], topics: ["footprint"], signal: "Landlord delays the lease renewal talks" },
+];
+
+// ---- stage view (cinematic UI): friction tags per topic and the background world views (never chosen by the user)
+const topicFrictions: Record<string, Friction[]> = {
+  footprint: ["capacity"], competitive_price: ["market"], customer_awareness: ["market"], cash_budget: ["internal"],
+  resource_strain: ["capacity", "internal"], logistics: ["capacity"], local_org: ["internal", "talent"], decision_rights: ["internal"],
+  language: ["language"], regulatory_product: ["legal", "language"], legal_entity: ["legal"], labour_law: ["legal", "talent"],
+  talent: ["talent", "language"], incentives: ["internal"], b2b: ["market", "language"], partner_contracts: ["legal", "stakeholder"], online: ["capacity"],
+  governance: ["internal"], demand: ["market"], data_privacy: ["legal"], competition_law: ["legal"], trade_policy: ["market", "legal"], key_people: ["talent", "internal"],
+};
+
+const hasAny = (keys: ReadonlySet<string>, xs: string[]) => xs.some((k) => keys.has(k));
+const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
+const MACRO = ["event:slowdown", "event:wc_mild_winter", "event:wc_tariffs"];
+const LABOUR = ["event:tes_round", "reaction:pam.campaign", "reaction:motonet.non_compete", "reaction:fi_cm.resign", "event:wc_key_person"];
+const REGULATORY = ["event:safety_notice", "event:wc_data_breach", "event:wc_kkv", "event:wc_cyber"];
+const OPERATING = ["reaction:motonet.member_prices", "reaction:motonet.store_nearby", "reaction:biltema.match", "event:wc_motonet_sold", "event:wc_fleet_lost", "reaction:landlords.raise_rent"];
+
+// A run fits a view fully when one of its tell-tale occurrences happened; otherwise the fit is a model estimate
+// from the run's end state (labelled basis "model" in the UI).
+const worldViews: WorldViewDef[] = [
+  {
+    id: "wv_macro_a", kind: "macro", title: "Macro scenario A: Slow consumer recovery",
+    summary: "Finnish households stay cautious: car-parts spending recovers slowly and price matters more than brand.",
+    score: (s, keys) => (hasAny(keys, MACRO) ? 1 : 0.15 + 0.35 * clamp01((40 - (s.v.customerTrust ?? 0)) / 40)),
+    raises: [...MACRO, "reaction:sales.discount", "reaction:board.stage_gate", "reaction:cfo.tighten", "topic:demand", "topic:cash_budget"],
+    signal: "Statistics Finland consumer confidence below its long-run average for two quarters",
+  },
+  {
+    id: "wv_labour_b", kind: "labour", title: "Labour market B: Tight retail talent in Uusimaa (TES pay round high)",
+    summary: "Finnish-speaking store managers are scarce in the capital area; the commerce pay round lands high and incumbents defend their staff.",
+    score: (s, keys) => (hasAny(keys, LABOUR) ? 1 : 0.6 * clamp01((45 - (s.v.talentAccess ?? 0)) / 45)),
+    raises: [...LABOUR, "topic:talent", "topic:labour_law", "topic:local_org"],
+    signal: "Retail job ads in Uusimaa stay open longer; PAM pay demands above the general line",
+  },
+  {
+    id: "wv_regulatory_c", kind: "regulatory", title: "Regulatory scenario C: Stricter consumer-data and product-information enforcement",
+    summary: "Tukes and the data-protection authority enforce Finnish product information and loyalty-data rules strictly on newcomers.",
+    score: (s, keys) => (hasAny(keys, REGULATORY) ? 1 : s.flags.includes("finnish_cx") ? 0.08 : (s.v.stores ?? 0) >= 1 || s.flags.includes("online") ? 0.5 : 0.25),
+    raises: [...REGULATORY, "topic:regulatory_product", "topic:language", "topic:data_privacy", "topic:competition_law", "topic:legal_entity"],
+    signal: "Tukes market-surveillance campaigns on car-care products; data-protection rulings on loyalty programmes",
+  },
+  {
+    id: "wv_operating_d", kind: "operating", title: "Operating environment D: Incumbents defend hard",
+    summary: "Motonet and Biltema answer every move with member prices, nearby stores and fleet deals; landlords favour incumbents.",
+    score: (s, keys) => (hasAny(keys, OPERATING) ? 1 : 0.1 + 0.7 * clamp01((s.v.competitivePressure ?? 0) / 40) + ((s.v.stores ?? 0) > 0 ? 0.1 : 0)),
+    raises: [...OPERATING, "actor:motonet", "actor:biltema", "topic:competitive_price", "topic:footprint", "topic:b2b"],
+    signal: "Motonet member offers on overlapping lines within weeks of a Thansen opening",
+  },
 ];
 
 function model(s: WorldState) {
@@ -492,6 +542,8 @@ export const thansenFinland: Scenario = {
     eventId: "too_many",
     chancePerUnit: 0.45,
   },
+  worldViews,
+  topicFrictions,
   tensionCost: [{ path: "alignment", value: -2.5 }, { path: "decisionSpeed", value: -1.5 }],
   notice: "Hypothetical entry. Public facts are sourced; internal leadership records are synthetic and labelled as such. Shares are frequencies in simulated runs, not forecasts.",
 };

@@ -1,4 +1,5 @@
 // ReCon core types (PROMPT_NIGHT_FINAL). The engine is company-agnostic: everything concrete is scenario data.
+import type { Friction, Stakeholder } from "./stageTypes";
 
 /** Where a likelihood or a number comes from. Always shown next to it in the UI. */
 export type Basis = "empirical" | "model" | "assumption";
@@ -73,6 +74,8 @@ export interface ReactionDef {
   gainFrom?: string;
   /** Leaving the game (e.g. a resignation): attractiveness = bias + unmet targets, not a utility change. */
   exit?: boolean;
+  /** Optional explicit friction tags (otherwise derived from the topics via Scenario.topicFrictions). */
+  frictions?: Friction[];
 }
 
 export interface ActorDef {
@@ -93,6 +96,8 @@ export interface ActorDef {
   /** Human-readable incentive line, e.g. "Bonus on local revenue and own decision rights". */
   incentiveNote: string;
   topics?: string[];
+  /** Stakeholder group for the Threats/Data panels (default: internal → leadership/employees, external → partners). */
+  stakeholder?: Stakeholder;
 }
 
 export interface DecisionDef {
@@ -112,6 +117,8 @@ export interface DecisionDef {
   once?: boolean;
   /** Execution load when taken in a package (default 1; large physical moves 2+). */
   load?: number;
+  /** Optional extra friction tags (added to the ones derived from category, topics, requirements and actors hit). */
+  frictions?: Friction[];
 }
 
 export interface EventDef {
@@ -129,6 +136,29 @@ export interface EventDef {
   wildcard?: boolean;
   /** One line: why it could happen. */
   why?: string;
+  /** Who is affected / acts (Threats panel). */
+  stakeholder?: Stakeholder;
+  /** Optional explicit friction tags (otherwise derived from the topics). */
+  frictions?: Friction[];
+}
+
+/**
+ * A background world view (macro, labour market, regulatory, operating environment). Never chosen by the user:
+ * the engine measures how many simulated runs of a step look like it, and links it to the threats it raises.
+ * A run is consistent with the view when any of `anyKey` occurred in it, or all of `when` hold on its end state;
+ * `score` (0..1) replaces both when given, for a graded fit.
+ */
+export interface WorldViewDef {
+  id: string;
+  kind: "macro" | "labour" | "regulatory" | "operating";
+  title: string;
+  summary: string;
+  anyKey?: string[];
+  when?: Cond[];
+  score?: (s: WorldState, keys: ReadonlySet<string>) => number;
+  /** What this world view makes more likely: occurrence keys ("event:x", "reaction:actor.r", "tension:a|b"), "actor:<id>" or "topic:<id>". */
+  raises: string[];
+  signal?: string;
 }
 
 /** How much change the organisation can absorb in one quarter, and what overload costs. */
@@ -188,6 +218,10 @@ export interface Scenario {
   notice: string;
   /** Optional: execution capacity for decision packages. */
   capacity?: CapacityDef;
+  /** Optional: background world views for the Threats panel (stage view). */
+  worldViews?: WorldViewDef[];
+  /** Optional: which kinds of friction each topic stands for (stage view tags). */
+  topicFrictions?: Record<string, Friction[]>;
 }
 
 export interface Pending {
