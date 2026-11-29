@@ -1,6 +1,7 @@
 # AGENTS.md — instructions for any AI coding agent working in this repo
 
-**Current task (29.11. night): implement `PROMPT_NIGHT_FINAL.md`. Start from `docs/recon-core/HANDOFF.md`, then `docs/recon-core/ARCHITECTURE.md`. The product lives in `src/recon/`; `src/engine`, `src/api` and `src/app` are frozen legacy (earlier spec: `PROMPT.md` + updates).**
+**NEWEST UI SPEC (29.11. 10:55): rebuild the demo UI according to `docs/recon-core/PROMPT_UI_CINEMATIC.md` (Finnish), on top of the existing engine in `src/recon/engine` + `src/recon/scenarios`.**
+**Earlier task (29.11. night): implement `PROMPT_NIGHT_FINAL.md`. Start from `docs/recon-core/HANDOFF.md`, then `docs/recon-core/ARCHITECTURE.md`. The product lives in `src/recon/`; `src/engine`, `src/api` and `src/app` are frozen legacy (earlier spec: `PROMPT.md` + updates).**
 If `PROMPT_UPDATE.md` exists, read it too: it adds or overrides details of `PROMPT.md`.
 If `PROGRESS.md` exists, read its `## HANDOFF` section first and continue from the exact next step. Don't start over.
 
