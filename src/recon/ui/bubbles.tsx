@@ -1,7 +1,7 @@
 // Bubble UI: the playable decision tree (center), the Threats cloud (left), the AI analysis cloud + Ask AI (right),
 // and the small popups for previewing a decision or picking from all options.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { pathTo, previewDecision, quarterLabel, type Category, type OptionView, type Scenario, type Tree, type TreeNode } from "../engine";
+import { pathTo, previewDecision, type Category, type OptionView, type Scenario, type Tree, type TreeNode } from "../engine";
 import { answer, blindSpots, PRESETS } from "./ask";
 import { Basis, CATEGORY, fmt } from "./panels";
 
@@ -116,7 +116,6 @@ export function BubbleTree(props: {
               onMouseEnter={() => setHover(n.id)}
               onMouseLeave={() => setHover(null)}
             >
-              <span className="bt-q">{n.kind === "root" ? quarterLabel(sc, 0) : quarterLabel(sc, n.state.quarter)}</span>
               <span className="bt-t">{shortTitle(sc, n)}</span>
               {tens > 0 && <span className="bt-badge" title="Internal tension">{tens}</span>}
             </button>
@@ -134,13 +133,13 @@ export function BubbleTree(props: {
             </button>
           ) : (
             <button key="cont" className="bt-bubble next cont" style={{ left: x.x, top: x.y }} onClick={props.onContinue} disabled={props.busy}>
-              <span className="bt-t">{props.busy ? "Simulating…" : "Wait a quarter"}</span>
+              <span className="bt-t">{props.busy ? "Simulating…" : "Wait and see"}</span>
             </button>
           ),
         )}
         {hn && (
           <div className="bt-hover" style={{ left: P(hn.id).x + 70, top: P(hn.id).y - 30 }}>
-            <div className="bt-hover-q">{hn.kind === "root" ? "Starting point" : quarterLabel(sc, hn.state.quarter)}</div>
+            {hn.kind === "root" && <div className="bt-hover-q">Starting point</div>}
             <b>{shortTitle(sc, hn)}</b>
             {hn.result?.headline && hn.kind !== "root" && <p>{hn.result.headline.split(" → ")[1] ?? hn.result.headline}</p>}
             {changes(sc, tree, hn).length > 0 && <p className="bt-chg">{changes(sc, tree, hn).join(" · ")}</p>}
@@ -306,7 +305,7 @@ export function Inspector({ sc, node, onChange, onCompare, cmpOn }: { sc: Scenar
   if (node.kind === "root") return <div className="insp"><b>{sc.company} · starting point</b><span className="rc-small rc-muted">Pick a glowing bubble to make the first decision.</span></div>;
   return (
     <div className="insp">
-      <span className="rc-small rc-muted">{quarterLabel(sc, node.state.quarter)} · selected</span>
+      <span className="rc-small rc-muted">Selected</span>
       <b>{shortTitle(sc, node)}</b>
       {node.notes.map((t) => <span key={t} className="rc-note rc-small">{t}</span>)}
       <div className="insp-a">

@@ -1,7 +1,7 @@
 // ReCon desktop app: playable bubble tree in the centre, Threats cloud left, AI analysis + Ask AI right.
 // The engine runs in the browser (deterministic, no API calls). Detailed data lives in a drawer.
 import { useEffect, useMemo, useState } from "react";
-import { changeDecision, decide, newTree, optionsAt, pathTo, quarterLabel, stressTest, type Tree } from "../engine";
+import { changeDecision, decide, newTree, optionsAt, pathTo, stressTest, type Tree } from "../engine";
 import { thansenFinland as sc } from "../scenarios/thansen-finland";
 import { AnalysisCloud, AskAI, BubbleTree, DecisionPopup, Inspector, OptionsPopup, ThreatsCloud } from "./bubbles";
 import { ComparePanel, DataSources, Situation } from "./panels";
@@ -106,12 +106,6 @@ export function App() {
           <Inspector sc={sc} node={node} onChange={() => { setChanging(node.id); setShowOptions(true); }} onCompare={() => toggleCmp(node.id)} cmpOn={cmp.includes(node.id)} />
           {error && <p className="rc-blocked bx-error">{error}</p>}
           <BubbleTree sc={sc} tree={tree} active={node.id} onSelect={select} onPreview={(id) => { setChanging(null); setPreview(id); }} onMore={() => { setChanging(null); setShowOptions(true); }} onContinue={() => onDecide(null)} compareSel={cmp} busy={busy} />
-          <div className="bx-legend">
-            <span><i className="lg active" />you are here</span>
-            <span><i className="lg path" />path so far</span>
-            <span><i className="lg explored" />explored elsewhere</span>
-            <span><i className="lg next" />possible next decisions</span>
-          </div>
         </main>
         <aside className="bx-right">
           <AnalysisCloud sc={sc} node={node} onPreview={(id) => { setChanging(null); setPreview(id); }} />
@@ -123,7 +117,7 @@ export function App() {
       {showOptions && !preview && (
         <OptionsPopup
           options={options}
-          title={changingNode ? `Try another decision instead of “${changingNode.decisionId ? sc.decisions.find((d) => d.id === changingNode.decisionId)?.title : "continuing"}” — later decisions are replayed` : `All options for ${quarterLabel(sc, node.state.quarter + 1)}`}
+          title={changingNode ? `Try another decision instead of “${changingNode.decisionId ? sc.decisions.find((d) => d.id === changingNode.decisionId)?.title : "continuing"}” — later decisions are replayed` : "All options"}
           onPick={setPreview}
           onClose={() => { setShowOptions(false); setChanging(null); }}
         />
