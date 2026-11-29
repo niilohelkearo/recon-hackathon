@@ -141,7 +141,13 @@ function ThreatRow({ t, views, open, hot, dim, onToggle }: { t: StageThreat; vie
   const hasWhy = t.why.trim().length > 0 && t.why.trim().toLowerCase() !== "not in records";
   return (
     <Row as="li" className={cls("cx-threat", open && "is-open", hot && "is-hot", dim && "is-dim")}>
-      <button type="button" className="cx-threat-head" aria-expanded={open} aria-controls={id} onClick={onToggle}>
+      <button type="button" className="cx-threat-head" aria-expanded={open} aria-controls={id}
+        onClick={(ev) => {
+          // A pointer click must not leave focus here: Enter then belongs to the stage, not to this row.
+          if (ev.detail > 0) ev.currentTarget.blur();
+          onToggle();
+        }}
+      >
         <span className="cx-row-title">{t.title}</span>
         <Chevron />
         {hasWhy && <span className="cx-row-sub">{t.why}</span>}
@@ -460,7 +466,7 @@ function AskBox({ view }: PanelProps) {
           spellCheck={false}
           autoComplete="off"
         />
-        <button type="submit" className={cls("cx-send", text.trim() && "is-ready")} aria-label="Send question" disabled={!text.trim()}>
+        <button type="submit" className={cls("cx-send", text.trim() && "is-ready")} aria-label="Send question" disabled={!text.trim()} onClick={(ev) => { if (ev.detail > 0) ev.currentTarget.blur(); }}>
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
             <path d="M2.5 8h10.5M9 4l4 4-4 4" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
           </svg>

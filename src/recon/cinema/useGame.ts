@@ -5,9 +5,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { decide, newTree, stageView, type StageView, type Tree } from "../engine";
 import { thansenFinland as sc } from "../scenarios/thansen-finland";
 import type { StepReply, StepRequest } from "./gameWorker";
-import { fingerprint, pack, restore, type Position } from "./persist";
+import { STORAGE_KEY, fingerprint, pack, restore, type Position } from "./persist";
 
-const KEY = "recon.cinema.tree.v1";
+const KEY = STORAGE_KEY;
 /** The new view never lands earlier than this after the click: the old ring needs the time to clear. */
 const MIN_STEP_MS = 460;
 const WORKER_TIMEOUT_MS = 1800;
